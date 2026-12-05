@@ -57,6 +57,7 @@ class UserFactory extends Factory
             'quran_history_read_count', 'seerah_quiz_count', 'completed_paras', 'para_mastery',
             'difficulty_stats', 'bookmarked_questions', 'seerah_quiz_best_score',
             'streak_count', 'longest_streak', 'last_streak_date', 'streak_history',
+            'account_kind', 'managed_by_user_id',
         ];
         $forced = Arr::only($attributes, $forcedKeys);
         $attributes = Arr::except($attributes, array_keys($forced));

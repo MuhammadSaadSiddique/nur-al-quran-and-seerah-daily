@@ -56,6 +56,7 @@ class QuranResearchContributionFeatureTest extends TestCase
         $response = $this->get(route('welcome', ['tab' => 'videos']));
         $response->assertStatus(200);
         $response->assertSee('Published Scientific Video');
+        $response->assertSee('Advent of Code, Network and Cyber Challenge Guide');
         $response->assertDontSee('Pending Video Submission');
 
         // Guest attempts to view pending tab in current tab -> redirected to login

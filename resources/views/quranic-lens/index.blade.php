@@ -38,15 +38,19 @@
                 </p>
 
                 <div class="pt-2 flex flex-wrap gap-3">
+                    @unless(auth()->check() && auth()->user()->isChild())
                     <button type="button" @click="addModalOpen = true"
                         class="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-widest px-6 py-3.5 rounded-2xl shadow-lg shadow-emerald-950/50 hover:-translate-y-0.5 transition-all flex items-center gap-2">
                         <span>➕ Add Video / Research Contribution</span>
                     </button>
+                    @endunless
                     @auth
+                        @unless(auth()->user()->isChild())
                         <a href="{{ route('welcome', ['tab' => 'pending']) }}"
                             class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 font-bold text-xs uppercase tracking-wider px-5 py-3.5 rounded-2xl transition-all flex items-center gap-2">
                             <span>⏳ Pending Verification ({{ $pendingContributionsCount ?? 0 }})</span>
                         </a>
+                        @endunless
                     @endauth
                 </div>
             </div>
@@ -189,20 +193,24 @@
                 @endif
             @endforeach
             @auth
+                @unless(auth()->user()->isChild())
                 <a href="{{ route('welcome', ['tab' => 'pending']) }}"
                     class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all {{ $tab === 'pending' ? 'bg-amber-500 text-white shadow-md' : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200' }}">
                     ⏳ Pending ({{ $pendingContributionsCount ?? 0 }})
                 </a>
+                @endunless
             @else
                 <a href="{{ route('login') }}"
                     class="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all text-slate-400 hover:bg-slate-50 hover:text-slate-700">
                     🔒 Pending (Login)
                 </a>
             @endauth
+            @unless(auth()->check() && auth()->user()->isChild())
             <button type="button" onclick="document.getElementById('lensAddCategoryModal').classList.remove('hidden'); document.getElementById('lensAddCategoryModal').classList.add('flex');"
                 class="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-all">
                 + Add Category
             </button>
+            @endunless
             @if(auth()->check() && auth()->user()->is_admin)
                 <a href="{{ route('admin.categories.index', ['type' => 'quran_research']) }}"
                     class="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-all">
@@ -447,10 +455,12 @@
                             @endif
                         </p>
                     </div>
+                    @unless(auth()->check() && auth()->user()->isChild())
                     <button type="button" @click="addModalOpen = true"
                         class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-widest px-5 py-3 rounded-xl shadow-sm transition-all flex items-center gap-2">
                         <span>➕ Add Video / Research</span>
                     </button>
+                    @endunless
                 </div>
 
                 @if(isset($contributionsPaginator) && $contributionsPaginator->count() > 0)
@@ -552,11 +562,13 @@
                                             @endif
 
                                             @auth
+                                                @unless(auth()->user()->isChild())
                                                 <button type="button"
                                                         @click="selectedContribId = {{ $item->id }}; selectedContribTitle = '{{ addslashes($item->title) }}'; verifyModalOpen = true"
                                                         class="text-xs font-black text-white bg-slate-900 hover:bg-emerald-700 px-3.5 py-1.5 rounded-xl transition-colors">
                                                     {{ $myReview ? 'Update Vote' : 'Verify / Vote' }}
                                                 </button>
+                                                @endunless
                                             @else
                                                 <a href="{{ route('login') }}" class="text-[11px] font-bold text-slate-500 hover:text-emerald-600">
                                                     Log in to verify
@@ -602,12 +614,14 @@
                         <p class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
                             Contribute a Quran research video or insight! Once 5 community members verify and approve it, it will be automatically published.
                         </p>
+                        @unless(auth()->check() && auth()->user()->isChild())
                         <div>
                             <button type="button" @click="addModalOpen = true"
                                 class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs uppercase tracking-widest px-6 py-3 rounded-2xl shadow-md transition-all">
                                 <span>➕ Add Video / Research</span>
                             </button>
                         </div>
+                        @endunless
                     </div>
                 @endif
             </div>
@@ -824,6 +838,7 @@
         @endif
 
         {{-- Add Video / Research Contribution Modal (Inline in Current Tab) --}}
+        @unless(auth()->check() && auth()->user()->isChild())
         <div x-show="addModalOpen" x-cloak
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto"
              @keydown.escape.window="addModalOpen = false">
@@ -974,6 +989,7 @@
                 </form>
             </div>
         </div>
+        @endunless
 
         {{-- Watch Video Modal (Inline in Current Tab — Supports All Video Platforms) --}}
         <div x-show="videoModalOpen" x-cloak
@@ -1013,6 +1029,7 @@
 
         {{-- Verify / Feedback Modal (Inline in Current Tab) --}}
         @auth
+            @unless(auth()->user()->isChild())
             <div x-show="verifyModalOpen" x-cloak
                  class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
                  @keydown.escape.window="verifyModalOpen = false">
@@ -1070,9 +1087,11 @@
                     </form>
                 </div>
             </div>
+            @endunless
         @endauth
 
         {{-- Add Category Modal (User & Admin) --}}
+        @unless(auth()->check() && auth()->user()->isChild())
         <div id="lensAddCategoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
             <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1131,5 +1150,6 @@
                 </form>
             </div>
         </div>
+        @endunless
     </div>
 @endsection

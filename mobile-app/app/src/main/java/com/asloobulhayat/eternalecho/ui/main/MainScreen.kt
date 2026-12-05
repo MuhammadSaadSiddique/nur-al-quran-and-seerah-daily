@@ -84,6 +84,8 @@ fun MainScreen(
     tabRequestId: Int = 0,
     onTabSelected: (Int) -> Unit = {},
     announcementsRequest: Int = 0,
+    onRequestParentReturn: () -> Unit = {},
+    onOpenFajr: () -> Unit = {},
     viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(DefaultDataRepository()) }
 ) {
     var selectedTab by remember { mutableIntStateOf(initialTab) }
@@ -134,7 +136,11 @@ fun MainScreen(
 
 
     var authVersion by remember { mutableIntStateOf(0) }
-    val authKey = loginStateRefresh + authVersion
+    val kidsEpoch = com.asloobulhayat.eternalecho.ui.kids.KidsLock.sessionEpoch
+    val playingAsChild = remember(kidsEpoch) {
+        !prefs.getString("parent_api_token", null).isNullOrBlank()
+    }
+    val authKey = loginStateRefresh + authVersion + kidsEpoch
     val userId = remember(authKey) { prefs.getInt("user_id", -1) }
     val userName = remember(authKey) { prefs.getString("user_name", "") ?: "" }
     val userEmail = remember(authKey) { prefs.getString("user_email", "") ?: "" }
@@ -149,6 +155,10 @@ fun MainScreen(
         prefs.remove("user_email")
         prefs.remove("api_token")
         prefs.remove("has_password")
+        prefs.remove("parent_api_token")
+        prefs.remove("parent_user_id")
+        prefs.remove("parent_user_name")
+        prefs.remove("parent_user_email")
         ApiClient.authToken = null
         userHasPassword = false
         DailyEngagementStore.clear()
@@ -836,6 +846,12 @@ fun MainScreen(
                 onSignInClick = { onItemClick(AuthRoute) },
                 onChangeThemeClick = { showThemeSettingsDialog = true },
                 onChangePasswordClick = { showPasswordDialog = true },
+                playingAsChild = playingAsChild,
+                onSwitchToChild = { onItemClick(com.asloobulhayat.eternalecho.KidsRoute) },
+                onExitChild = {
+                    scope.launch { drawerState.close() }
+                    onRequestParentReturn()
+                },
                 onLogoutClick = {
                     scope.launch {
                         try { repository.logout() } catch (_: Throwable) {}
@@ -1026,6 +1042,9 @@ fun MainScreen(
                             }
                         }
                     },
+                    onKidsClick = {
+                        if (isLoggedIn) onItemClick(com.asloobulhayat.eternalecho.KidsRoute) else onItemClick(AuthRoute)
+                    },
                     onSurveyClick = { onItemClick(com.asloobulhayat.eternalecho.SurveyRoute) },
                     onReflectClick = { onItemClick(SurahNavKey(2, 286)) },
                     onReadingProgressClick = {
@@ -1070,6 +1089,9 @@ fun MainScreen(
                     viewModel = viewModel,
                     adaptiveInfo = adaptiveInfo,
                     onThemeQuizClick = { onItemClick(ThemeQuizSelection) },
+                    isLoggedIn = isLoggedIn,
+                    onAccountSwitch = { authVersion++ },
+                    onOpenFajr = onOpenFajr,
                 )
                 2 -> SeerahTab(
                     viewModel = viewModel,
@@ -1419,7 +1441,10 @@ fun SurahListItemCard(
 fun LeaderboardTab(
     viewModel: MainScreenViewModel,
     adaptiveInfo: WindowAdaptiveInfo = rememberWindowAdaptiveInfo(),
-    onThemeQuizClick: () -> Unit
+    onThemeQuizClick: () -> Unit,
+    isLoggedIn: Boolean = false,
+    onAccountSwitch: () -> Unit = {},
+    onOpenFajr: () -> Unit = {},
 ) {
     val state by viewModel.leaderboardState.collectAsStateWithLifecycle()
 
@@ -1433,7 +1458,12 @@ fun LeaderboardTab(
                 .widthIn(max = 760.dp)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            if (isLoggedIn) {
+                CirclesSection(onAccountSwitch = onAccountSwitch, onOpenFajr = onOpenFajr)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             SurahThematicQuizCard(onThemeQuizClick)
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when (val uiState = state) {
             is LeaderboardUiState.Loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1507,6 +1537,7 @@ fun LeaderboardTab(
                     }
                 }
             }
+        }
         }
     }
 }

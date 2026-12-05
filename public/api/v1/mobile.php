@@ -370,6 +370,21 @@ try {
     }
 
     // Salah & mosque directory helpers (Laravel MosqueService — source of truth)
+    if (!function_exists('mobile_reject_child_contribution')) {
+        function mobile_reject_child_contribution($user): bool
+        {
+            if ($user && method_exists($user, 'isChild') && $user->isChild()) {
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Kids cannot add or edit contributions.',
+                ]);
+                return true;
+            }
+
+            return false;
+        }
+    }
+
     if (!function_exists('mobile_mosque_respond')) {
         function mobile_mosque_respond(callable $handler): void
         {
@@ -2099,8 +2114,11 @@ try {
             $pointsSelect = \Illuminate\Support\Facades\Schema::hasColumn('users', 'contribution_points')
                 ? ', contribution_points'
                 : '';
+            $childFilter = \Illuminate\Support\Facades\Schema::hasColumn('users', 'account_kind')
+                ? " WHERE (account_kind IS NULL OR account_kind = 'standard')"
+                : '';
             $stmt = $pdo->query("SELECT id, name, display_name, total_score{$pointsSelect}, total_questions, seerah_read_count 
-                                 FROM users 
+                                 FROM users{$childFilter}
                                  ORDER BY total_score DESC, total_questions DESC 
                                  LIMIT 50");
             $leaderboard = $stmt->fetchAll();
@@ -2540,6 +2558,9 @@ try {
             break;
 
         case 'submit_research_contribution':
+            if (mobile_reject_child_contribution($authUser)) {
+                break;
+            }
             $title = trim($requestData['title'] ?? '');
             $categoryInput = trim($requestData['custom_category'] ?? ($requestData['category'] ?? 'video'));
             $surahNumber = isset($requestData['surah_number']) && is_numeric($requestData['surah_number']) ? max(1, min(114, (int)$requestData['surah_number'])) : 1;
@@ -2728,6 +2749,9 @@ try {
             break;
 
         case 'review_research_contribution':
+            if (mobile_reject_child_contribution($authUser)) {
+                break;
+            }
             $contributionId = isset($requestData['contribution_id']) && is_numeric($requestData['contribution_id']) ? (int)$requestData['contribution_id'] : 0;
             $userId = (int) $authUser->id;
             $vote = trim($requestData['vote'] ?? '');
@@ -2993,6 +3017,9 @@ try {
             break;
 
         case 'add_mosque':
+            if (mobile_reject_child_contribution($authUser)) {
+                break;
+            }
             mobile_mosque_respond(function (\App\Services\MosqueService $service) use ($requestData, $authUser) {
                 $result = $service->create($authUser, $requestData);
                 $mosque = $result['mosque'];
@@ -3019,6 +3046,9 @@ try {
             break;
 
         case 'update_mosque_times':
+            if (mobile_reject_child_contribution($authUser)) {
+                break;
+            }
             mobile_mosque_respond(function (\App\Services\MosqueService $service) use ($requestData, $authUser) {
                 $result = $service->updateTimes($authUser, mobile_mosque_or_fail($service, $requestData), $requestData);
 
@@ -3039,6 +3069,9 @@ try {
             break;
 
         case 'update_mosque_details':
+            if (mobile_reject_child_contribution($authUser)) {
+                break;
+            }
             mobile_mosque_respond(function (\App\Services\MosqueService $service) use ($requestData, $authUser) {
                 $result = $service->updateDetails($authUser, mobile_mosque_or_fail($service, $requestData), $requestData);
                 $name = $result['mosque']['name'];
@@ -3065,6 +3098,9 @@ try {
             break;
 
         case 'confirm_mosque_times':
+            if (mobile_reject_child_contribution($authUser)) {
+                break;
+            }
             mobile_mosque_respond(function (\App\Services\MosqueService $service) use ($requestData, $authUser) {
                 $result = $service->confirmTimes($authUser, mobile_mosque_or_fail($service, $requestData));
 

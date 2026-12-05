@@ -21,6 +21,8 @@ use App\Http\Controllers\DuaController;
 use App\Http\Controllers\ReadingController;
 use App\Http\Controllers\DonationController;
 use App\Http\Controllers\EngagementController;
+use App\Http\Controllers\KidsGameController;
+use App\Http\Controllers\KidsFajrController;
 use Illuminate\Support\Facades\Route;
 
 // Android App Links verification. A static copy also lives in public/.well-known/.
@@ -47,6 +49,24 @@ Route::post('/duas', [DuaController::class, 'store'])->name('duas.store')->middl
 Route::get('/duas/{dua:slug}', [DuaController::class, 'show'])->name('duas.show');
 Route::get('/daily-dua', [DuaController::class, 'daily'])->name('daily.dua');
 Route::get('/prayer', [\App\Http\Controllers\PrayerController::class, 'index'])->name('prayer');
+
+Route::get('/kids-of-fajr', [KidsFajrController::class, 'wall'])->name('kids.fajr.wall');
+Route::middleware('auth')->group(function () {
+    Route::get('/kids-of-fajr/family', [KidsFajrController::class, 'family'])->name('kids.fajr.family');
+    Route::post('/kids-of-fajr/{post}/review', [KidsFajrController::class, 'review'])->whereNumber('post')->name('kids.fajr.review');
+});
+Route::get('/kids-of-fajr/{post:share_slug}/photo', [KidsFajrController::class, 'photo'])->name('kids.fajr.photo');
+Route::get('/kids-of-fajr/{post:share_slug}', [KidsFajrController::class, 'show'])->name('kids.fajr.show');
+
+Route::get('/kids', [KidsGameController::class, 'index'])->name('kids.index');
+Route::middleware('auth')->group(function () {
+    Route::get('/kids/fajr', [KidsFajrController::class, 'compose'])->name('kids.fajr');
+    Route::post('/kids/fajr', [KidsFajrController::class, 'store'])->name('kids.fajr.store')->middleware('throttle:20,1');
+    Route::get('/kids/leaderboard', [KidsGameController::class, 'leaderboard'])->name('kids.leaderboard');
+    Route::post('/kids/enter/{child}', [KidsGameController::class, 'enter'])->name('kids.enter');
+    Route::post('/kids/exit', [KidsGameController::class, 'exitKids'])->name('kids.exit');
+});
+Route::get('/kids/{slug}', [KidsGameController::class, 'play'])->name('kids.play')->where('slug', '[a-z0-9\-]+');
 
 // User & App Feedback Submission
 Route::post('/app-feedback', [\App\Http\Controllers\AppFeedbackController::class, 'store'])->name('app-feedback.store')->middleware('throttle:10,1');
@@ -79,7 +99,7 @@ Route::post('/otp/request', [AuthController::class, 'requestOtp'])->middleware('
 Route::post('/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
 Route::post('/login/password', [AuthController::class, 'loginWithPassword'])->name('login.password')->middleware('throttle:10,1');
 
-Route::get('/auth/quran/redirect', [AuthController::class, 'redirectToQuran'])->name('quran.redirect');
+Route::get('/auth/quran/redirect', [AuthController::class, 'redirectToQuran'])->name('quran.redirect')->middleware('adult');
 Route::get('/oauth/callback', [AuthController::class, 'handleQuranCallback'])->name('quran.callback');
 
 Route::get('/privacy-policy', [LegalController::class, 'privacy'])->name('privacy');
@@ -92,7 +112,7 @@ Route::get('/account-delete', function () {
 });
 Route::post('/delete-account/request-otp', [AccountDeletionController::class, 'requestOtp'])->name('account.delete.request-otp')->middleware('throttle:5,1');
 Route::post('/delete-account/verify-otp', [AccountDeletionController::class, 'verifyAndDeleteOtp'])->name('account.delete.verify-otp')->middleware('throttle:10,1');
-Route::post('/delete-account/confirm', [AccountDeletionController::class, 'confirmDelete'])->name('account.delete.confirm')->middleware('auth');
+Route::post('/delete-account/confirm', [AccountDeletionController::class, 'confirmDelete'])->name('account.delete.confirm')->middleware(['auth', 'adult']);
 
 // Theme Showcase (Public for SEO)
 Route::get('/themes', [\App\Http\Controllers\ThemeShowcaseController::class, 'index'])->name('themes.index');
@@ -100,19 +120,39 @@ Route::get('/themes/{theme:slug}', [\App\Http\Controllers\ThemeShowcaseControlle
 
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->name('leaderboard');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/llms.txt', function () {
+    $lines = [
+        '# The Eternal Echo',
+        '',
+        '> Free Islamic learning for the Quran, Seerah, duas, salah, and kids games.',
+        '',
+        '## Kids games',
+        '- [Islamic games for kids]('.route('kids.index').'): Free games for kids. Arabic letters, qaida, wudu, salah, duas, and short Quran quizzes.',
+        '- [Balloon Pop]('.route('kids.play', 'balloon-pop').'): A kids game. Pop the balloon that shows the Arabic letter.',
+        '',
+        '## Also on this site',
+        '- [Quran]('.route('welcome').')',
+        '- [Seerah]('.route('seerah').')',
+        '- [Duas]('.route('duas.index').')',
+        '- [Prayer times]('.route('prayer').')',
+        '- [Kids of Fajr]('.route('kids.fajr.wall').')',
+    ];
+
+    return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+})->name('llms');
 
 // Scholars Directory. Onboarding is registered before the slug route.
 Route::get('/scholars', [\App\Http\Controllers\ScholarsController::class, 'index'])->name('scholars.index');
-Route::get('/scholars/onboarding', [\App\Http\Controllers\ScholarsController::class, 'onboarding'])->name('scholars.onboarding')->middleware('auth');
-Route::post('/scholars/onboarding', [\App\Http\Controllers\ScholarsController::class, 'storeOnboarding'])->name('scholars.onboarding.store')->middleware('auth');
+Route::get('/scholars/onboarding', [\App\Http\Controllers\ScholarsController::class, 'onboarding'])->name('scholars.onboarding')->middleware(['auth', 'adult']);
+Route::post('/scholars/onboarding', [\App\Http\Controllers\ScholarsController::class, 'storeOnboarding'])->name('scholars.onboarding.store')->middleware(['auth', 'adult']);
 Route::get('/scholars/{scholar:slug}', [\App\Http\Controllers\ScholarsController::class, 'show'])->name('scholars.show');
 
 // Researchers Directory
 Route::get('/researchers', [\App\Http\Controllers\ResearchersController::class, 'index'])->name('researchers.index');
-Route::get('/researchers/onboarding', [\App\Http\Controllers\ResearchersController::class, 'onboarding'])->name('researchers.onboarding')->middleware('auth');
-Route::post('/researchers/onboarding', [\App\Http\Controllers\ResearchersController::class, 'storeOnboarding'])->name('researchers.onboarding.store')->middleware('auth');
-Route::post('/researchers/join', [\App\Http\Controllers\ResearchersController::class, 'join'])->name('researchers.join')->middleware('auth');
-Route::post('/researchers/{user}/update-expert', [\App\Http\Controllers\ResearchersController::class, 'updateExpert'])->name('researchers.update-expert')->middleware('auth');
+Route::get('/researchers/onboarding', [\App\Http\Controllers\ResearchersController::class, 'onboarding'])->name('researchers.onboarding')->middleware(['auth', 'adult']);
+Route::post('/researchers/onboarding', [\App\Http\Controllers\ResearchersController::class, 'storeOnboarding'])->name('researchers.onboarding.store')->middleware(['auth', 'adult']);
+Route::post('/researchers/join', [\App\Http\Controllers\ResearchersController::class, 'join'])->name('researchers.join')->middleware(['auth', 'adult']);
+Route::post('/researchers/{user}/update-expert', [\App\Http\Controllers\ResearchersController::class, 'updateExpert'])->name('researchers.update-expert')->middleware(['auth', 'adult']);
 
 // Quranic Lens public routes
 Route::prefix('lens')->name('lens.')->group(function () {
@@ -128,6 +168,8 @@ Route::get('/seerah', [InsightController::class, 'seerah'])->name('seerah');
 Route::get('/quran-history', [InsightController::class, 'quranHistory'])->name('quran.history');
 //Route::get('/daily-dua', [InsightController::class, 'dailyDua'])->name('daily.dua');
 Route::post('/insight/answer', [InsightController::class, 'submitInsightAnswer'])->name('insight.answer')->middleware(['auth', 'throttle:60,1']);
+
+Route::post('/circles/child-login', [\App\Http\Controllers\CircleController::class, 'childLogin'])->name('circles.child-login')->middleware('throttle:10,1');
 
 // Authenticated routes
 Route::middleware('auth')->group(function () {
@@ -149,13 +191,27 @@ Route::middleware('auth')->group(function () {
 
     // Profile & Stats
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
-    Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update')->middleware('adult');
     Route::get('/stats', [ProfileController::class, 'stats'])->name('stats');
     Route::get('/bookmarks', [ProfileController::class, 'bookmarks'])->name('bookmarks');
     Route::post('/bookmark/toggle', [ProfileController::class, 'toggleBookmark'])->name('bookmark.toggle');
-    Route::post('/testimonials/submit', [ProfileController::class, 'submitTestimonial'])->name('testimonials.submit');
+    Route::post('/testimonials/submit', [ProfileController::class, 'submitTestimonial'])->name('testimonials.submit')->middleware('adult');
     Route::post('/streak/check-in', [\App\Http\Controllers\StreakController::class, 'checkIn'])->name('streak.check-in');
     Route::get('/streak/status', [\App\Http\Controllers\StreakController::class, 'status'])->name('streak.status');
+
+    Route::get('/circles', [\App\Http\Controllers\CircleController::class, 'index'])->name('circles.index');
+    Route::post('/circles', [\App\Http\Controllers\CircleController::class, 'store'])->name('circles.store')->middleware('adult');
+    Route::post('/circles/join', [\App\Http\Controllers\CircleController::class, 'join'])->name('circles.join')->middleware('adult');
+    Route::post('/circles/stop', [\App\Http\Controllers\CircleController::class, 'stop'])->name('circles.stop');
+    Route::post('/circles/children/{child}/play', [\App\Http\Controllers\CircleController::class, 'play'])->name('circles.play')->middleware('adult');
+    Route::post('/circles/children/{child}/pin', [\App\Http\Controllers\CircleController::class, 'resetPin'])->name('circles.pin')->middleware('adult');
+    Route::post('/circles/children/{child}/age', [\App\Http\Controllers\CircleController::class, 'setAge'])->name('circles.age')->middleware('adult');
+    Route::get('/circles/{circle}', [\App\Http\Controllers\CircleController::class, 'show'])->name('circles.show');
+    Route::delete('/circles/{circle}', [\App\Http\Controllers\CircleController::class, 'destroy'])->name('circles.destroy')->middleware('adult');
+    Route::post('/circles/{circle}/leave', [\App\Http\Controllers\CircleController::class, 'leave'])->name('circles.leave');
+    Route::post('/circles/{circle}/regenerate', [\App\Http\Controllers\CircleController::class, 'regenerate'])->name('circles.regenerate')->middleware('adult');
+    Route::post('/circles/{circle}/children', [\App\Http\Controllers\CircleController::class, 'addChild'])->name('circles.children.store')->middleware('adult');
+    Route::post('/circles/{circle}/members/{member}/remove', [\App\Http\Controllers\CircleController::class, 'removeMember'])->name('circles.members.remove')->middleware('adult');
 
     // Daily engagement checklist
     Route::get('/engagement/today', [EngagementController::class, 'today'])->name('engagement.today');
@@ -178,6 +234,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/questions/{question}/edit', [AdminQuestionController::class, 'edit'])->name('questions.edit');
         Route::put('/questions/{question}', [AdminQuestionController::class, 'update'])->name('questions.update');
         Route::delete('/questions/{question}', [AdminQuestionController::class, 'destroy'])->name('questions.destroy');
+
+        Route::get('/fajr', [KidsFajrController::class, 'adminIndex'])->name('fajr.index');
+        Route::post('/fajr/{post}/review', [KidsFajrController::class, 'review'])->name('fajr.review');
+
+        Route::get('/circle-limits', [\App\Http\Controllers\Admin\CircleLimitController::class, 'edit'])->name('circle-limits.edit');
+        Route::put('/circle-limits', [\App\Http\Controllers\Admin\CircleLimitController::class, 'update'])->name('circle-limits.update');
 
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
         Route::patch('/users/{user}/toggle-admin', [AdminUserController::class, 'toggleAdmin'])->name('users.toggle-admin');

@@ -13,7 +13,7 @@
     <meta name="description"
         content="Explore analytical connections between the Quran and science, prophetic Hadith, Seerah chronology, authentic duas, and para quizzes. Eternal Echo by Asloob ul Hayat, free on Google Play and the web.">
     <meta name="keywords"
-        content="Quran quiz, Seerah, Eternal Echo, Asloob ul Hayat, Quran research, scientific miracles, duas, hadith, Islamic learning app">
+        content="Quran quiz, Seerah, Eternal Echo, Asloob ul Hayat, Quran research, Islamic games, games for kids, kids games, duas, hadith, Islamic learning app">
     <meta name="author" content="The Eternal Echo Research Team">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ route('lens.landing') }}">
@@ -172,6 +172,8 @@
                 <a href="{{ route('scholars.index') }}" class="hover:text-gold-400 transition-colors">Scholars</a>
                 <a href="{{ route('duas.index') }}" class="hover:text-gold-400 transition-colors">Duas</a>
                 <a href="{{ route('quiz.learning') }}" class="hover:text-gold-400 transition-colors">Quizzes</a>
+                <a href="{{ route('kids.index') }}" class="hover:text-gold-400 transition-colors">Kids games</a>
+                <a href="{{ route('kids.fajr.wall') }}" class="hover:text-gold-400 transition-colors">Kids of Fajr</a>
                 <a href="#links" class="hover:text-gold-400 transition-colors">Get the App</a>
             </nav>
 
@@ -188,6 +190,8 @@
                         <a href="{{ route('scholars.index') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Scholars</a>
                         <a href="{{ route('duas.index') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Duas</a>
                         <a href="{{ route('quiz.learning') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Quizzes</a>
+                        <a href="{{ route('kids.index') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Kids games</a>
+                        <a href="{{ route('kids.fajr.wall') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Kids of Fajr</a>
                         <a href="{{ route('seerah') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Seerah</a>
                         <a href="{{ route('donate') }}" class="block px-4 py-2.5 text-sm text-gold-300 hover:bg-white/5">Support Us</a>
                     </div>
@@ -390,6 +394,25 @@
                         <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Fajr through Isha for your location, with the Karachi method and the Hanafi Asr shadow.</p>
                         <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open prayer times</div>
                     </a>
+                    <a href="{{ route('kids.index') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
+                        <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                            <i data-lucide="gamepad-2" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">Islamic games for kids</h3>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Free kids games for Arabic letters, qaida, wudu, salah, duas, and short Quran quizzes.</p>
+                        <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open kids games</div>
+                    </a>
+                    <a href="{{ route('kids.fajr.wall') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
+                        <div class="flex items-center justify-between">
+                            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                                <i data-lucide="sunrise" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-gold-400">New</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">Kids of Fajr</h3>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Children tell one Fajr story a day, add a picture, and share it so more kids join the movement.</p>
+                        <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open the stories</div>
+                    </a>
                     <a href="{{ route('scholars.index') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
                         <div class="flex items-center justify-between">
                             <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
@@ -451,6 +474,66 @@
                         <p class="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Researchers</p>
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <section id="kids-games" class="py-16 border-y border-emerald-800/40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+                <div class="flex flex-wrap items-end justify-between gap-4">
+                    <div class="max-w-2xl">
+                        <span class="text-xs uppercase font-mono tracking-widest text-gold-400">Games for kids</span>
+                        <h2 class="text-3xl font-bold text-white mt-1">Islamic games for kids</h2>
+                        <p class="text-slate-300 mt-2">Free kids games for Arabic letters, qaida, wudu, salah, duas, and short quizzes from the Quran. A parent signs in, and a child plays.</p>
+                    </div>
+                    <a href="{{ route('kids.index') }}" class="text-sm font-bold text-gold-400">All kids games</a>
+                </div>
+                @php
+                    $featuredKids = array_values(array_filter([
+                        \App\Support\KidsGames::find('balloon-pop'),
+                        \App\Support\KidsGames::find('wudu-steps'),
+                        \App\Support\KidsGames::find('salah-steps'),
+                        \App\Support\KidsGames::find('prophet-stories'),
+                    ]));
+                    $featuredPhotos = [
+                        'balloon-pop' => 'play.jpg',
+                        'wudu-steps' => 'salah.jpg',
+                        'salah-steps' => 'salah.jpg',
+                        'prophet-stories' => 'quiz.jpg',
+                    ];
+                @endphp
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    @foreach($featuredKids as $game)
+                        <a href="{{ route('kids.play', $game['slug']) }}" class="rounded-2xl overflow-hidden border border-emerald-800/50 bg-emerald-950/40 block">
+                            <img src="{{ asset('images/kids/'.($featuredPhotos[$game['slug']] ?? 'letters.jpg')) }}" alt="{{ $game['title'] }}. {{ $game['blurb'] }}" class="h-32 w-full object-cover">
+                            <span class="block p-4">
+                                <span class="block font-bold text-white">{{ $game['title'] }}</span>
+                                <span class="block text-sm text-slate-300 mt-1">{{ $game['blurb'] }}</span>
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        <section id="kids-of-fajr" class="py-16 border-y border-emerald-800/40 bg-emerald-950/30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+                <div class="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <span class="text-xs uppercase font-mono tracking-widest text-gold-400">Kids of Fajr</span>
+                        <h2 class="text-3xl font-bold text-white mt-1">Posts from the children</h2>
+                        <p class="text-slate-300 mt-2 max-w-2xl">Morning stories and pictures, after a parent approves them. Share a post so another child joins.</p>
+                    </div>
+                    <a href="{{ route('kids.fajr.wall') }}" class="text-sm font-bold text-gold-400">All posts</a>
+                </div>
+                @if(($fajrPosts ?? collect())->isNotEmpty())
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        @foreach($fajrPosts as $post)
+                            @include('kids.fajr.partials.card', ['post' => $post])
+                        @endforeach
+                    </div>
+                @else
+                    <p class="text-slate-300">No posts yet. The first approved Fajr story will show here.</p>
+                @endif
             </div>
         </section>
 

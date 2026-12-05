@@ -35,5 +35,7 @@ class SitemapTest extends TestCase
         $this->assertStringContainsString(route('quiz.learning'), $content);
         $this->assertStringContainsString(route('seerah'), $content);
         $this->assertStringContainsString(route('quran.history'), $content);
+        $this->assertStringContainsString(route('kids.index'), $content);
+        $this->assertStringContainsString(route('kids.play', 'balloon-pop'), $content);
     }
 }

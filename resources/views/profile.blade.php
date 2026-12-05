@@ -12,11 +12,14 @@
                         <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-width="2" />
                     </svg>
                 </div>
-                <h2 class="text-2xl font-black text-slate-900">{{ $user->display_name ?: explode('@', $user->email)[0] }}
+                <h2 class="text-2xl font-black text-slate-900">{{ $user->publicLabel() }}
                 </h2>
-                <p class="text-slate-500 font-bold">{{ $user->email }}</p>
+                @unless($user->isChild())
+                    <p class="text-slate-500 font-bold">{{ $user->email }}</p>
+                @endunless
             </div>
 
+            @unless($user->isChild())
             @if(empty($user->password))
                 <div class="bg-amber-50 border border-amber-200 text-amber-800 p-5 rounded-2xl text-sm font-bold text-center leading-relaxed">
                     ⚠️ You haven't set a password yet. Please set a password below to allow password-based login in the future.
@@ -65,8 +68,10 @@
                     Update Profile
                 </button>
             </form>
+            @endunless
         </div>
 
+        @unless($user->isChild())
         {{-- Affiliate link --}}
         <div class="bg-white rounded-[2.5rem] p-8 shadow-xl border border-slate-100 space-y-4" x-data="{ copied: false }">
             <div>
@@ -84,6 +89,7 @@
             </div>
             <p class="text-xs font-bold text-slate-500">{{ $user->referrals_count }} {{ \Illuminate\Support\Str::plural('person', $user->referrals_count) }} joined with your link.</p>
         </div>
+        @endunless
 
         {{-- Daily Streak Card --}}
         @php

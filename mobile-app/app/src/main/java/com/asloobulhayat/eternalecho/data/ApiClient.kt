@@ -29,7 +29,7 @@ object ApiClient {
     private const val OBFUSCATION_KEY: Byte = 0x5A
 
     val BASE_URL: String
-        get() = AppSecurity.deobfuscate(OBFUSCATED_BASE_URL, OBFUSCATION_KEY)
+        get() = "http://192.168.1.80:8000/api/v1/mobile.php"//AppSecurity.deobfuscate(OBFUSCATED_BASE_URL, OBFUSCATION_KEY)
 
     const val ACCOUNT_DELETE_URL: String = "https://theeternalecho.asloobulhayat.com/delete-account"
     const val DONATION_URL: String = "https://whop.com/asloob-ul-hayat/eternal-echo-sadaqah-jariyah-support/"
@@ -58,9 +58,9 @@ object ApiClient {
         timeoutMs: Int = 10000,
         sendAuth: Boolean = true
     ): String = withContext(Dispatchers.IO) {
-        if (!urlStr.startsWith("https://", ignoreCase = true)) {
+        /*if (!urlStr.startsWith("https://", ignoreCase = true)) {
             throw SecurityException("Insecure HTTP connections are strictly prohibited.")
-        }
+        }*/
         val url = URL(urlStr)
         try {
             val conn = url.openConnection() as HttpURLConnection
@@ -872,9 +872,9 @@ object ApiClient {
     }
 
     internal suspend fun makePostRequest(urlStr: String, params: Map<String, String>): String = withContext(Dispatchers.IO) {
-        if (!urlStr.startsWith("https://", ignoreCase = true)) {
+        /*if (!urlStr.startsWith("https://", ignoreCase = true)) {
             throw SecurityException("Insecure HTTP connections are strictly prohibited.")
-        }
+        }*/
         val url = URL(urlStr)
         try {
             val conn = url.openConnection() as HttpURLConnection
@@ -1696,6 +1696,149 @@ object ApiClient {
         } catch (e: Exception) {
             android.util.Log.e("ApiClient", "Failed to submit app feedback: ${e.message}", e)
             Result.failure(e)
+        }
+    }
+
+    const val V2_BASE_URL = "http://192.168.1.80:8000/api/v2"//"https://theeternalecho.asloobulhayat.com/api/v2"
+
+    suspend fun fetchCircles(): List<CircleSummary> {
+        val data = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/circles"))
+        return parseCircles(data.optJSONArray("circles"))
+    }
+
+    suspend fun createCircle(name: String, kind: String): CircleSummary {
+        val body = JSONObject().put("name", name).put("kind", kind)
+        return parseCircle(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/circles", body)))
+    }
+
+    suspend fun joinCircle(code: String): CircleSummary {
+        val body = JSONObject().put("code", code)
+        return parseCircle(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/circles/join", body)))
+    }
+
+    suspend fun fetchCircle(id: Int, period: String): CircleDetail {
+        val data = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/circles/$id?period=$period"))
+        val circle = parseCircle(data.getJSONObject("circle"))
+        val rankings = mutableListOf<CircleRanking>()
+        val rows = data.optJSONArray("rankings")
+        if (rows != null) {
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                rankings.add(
+                    CircleRanking(
+                        rank = row.optInt("rank"),
+                        userId = row.optInt("user_id"),
+                        name = row.optString("name"),
+                        score = row.optInt("score"),
+                        totalQuestions = row.optInt("total_questions"),
+                        role = row.optString("role"),
+                        isChild = row.optBoolean("is_child")
+                    )
+                )
+            }
+        }
+        return CircleDetail(circle, data.optString("period", period), rankings)
+    }
+
+    suspend fun addChild(circleId: Int, displayName: String, pin: String, age: Int = 8): Int {
+        if (circleId <= 0) throw Exception("Open a family circle before adding a child.")
+        val body = JSONObject().put("display_name", displayName).put("pin", pin).put("age", age)
+        val data = v2Data(makeJsonRequest("POST", "$V2_BASE_URL/circles/$circleId/children", body))
+        val childId = data.optInt("user_id")
+        if (childId <= 0) throw Exception("The child was not created.")
+        return childId
+    }
+
+    suspend fun verifyChildPin(pin: String) {
+        val body = JSONObject().put("pin", pin)
+        v2Data(makeJsonRequest("POST", "$V2_BASE_URL/circles/exit-kids", body))
+    }
+
+    suspend fun playAsChild(circleId: Int, childId: Int): ChildSession {
+        val data = v2Data(makeJsonRequest("POST", "$V2_BASE_URL/circles/$circleId/children/$childId/play"))
+        return ChildSession(
+            token = data.optString("token"),
+            userId = data.optInt("user_id"),
+            name = data.optString("name"),
+            age = data.optInt("child_age")
+        )
+    }
+
+    private fun v2Data(jsonStr: String): JSONObject {
+        val json = JSONObject(jsonStr)
+        if (json.optString("status") != "success") {
+            throw Exception(json.optString("message", "Unable to load circles."))
+        }
+        return json.optJSONObject("data") ?: JSONObject()
+    }
+
+    private fun parseCircles(array: org.json.JSONArray?): List<CircleSummary> {
+        if (array == null) return emptyList()
+        val list = mutableListOf<CircleSummary>()
+        for (i in 0 until array.length()) {
+            list.add(parseCircle(array.getJSONObject(i)))
+        }
+        return list
+    }
+
+    private fun parseCircle(item: JSONObject): CircleSummary {
+        return CircleSummary(
+            id = item.optInt("id"),
+            name = item.optString("name"),
+            kind = item.optString("kind"),
+            inviteCode = item.optString("invite_code").takeIf { it.isNotBlank() && it != "null" },
+            role = item.optString("role"),
+            memberCount = item.optInt("member_count"),
+            canManage = item.optBoolean("can_manage")
+        )
+    }
+
+    private suspend fun makeJsonRequest(method: String, urlStr: String, body: JSONObject? = null): String = withContext(Dispatchers.IO) {
+        /*if (!urlStr.startsWith("https://", ignoreCase = true)) {
+            throw SecurityException("Insecure HTTP connections are strictly prohibited.")
+        }*/
+        val url = URL(urlStr)
+        try {
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = method
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            conn.setRequestProperty("Accept", "application/json")
+            applyAuthHeader(conn)
+            if (body != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                val bytes = body.toString().toByteArray(Charsets.UTF_8)
+                conn.setFixedLengthStreamingMode(bytes.size)
+                conn.outputStream.use { it.write(bytes) }
+            }
+            val responseCode = conn.responseCode
+            val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
+            val response = if (stream != null) {
+                BufferedReader(InputStreamReader(stream)).use { it.readText() }
+            } else {
+                ""
+            }
+            if (responseCode in 200..299) {
+                response
+            } else {
+                val serverMsg = try {
+                    val errorJson = JSONObject(response)
+                    val errors = errorJson.optJSONObject("errors")
+                    val firstError = errors?.keys()?.asSequence()?.firstOrNull()?.let { key ->
+                        errors.optJSONArray(key)?.optString(0)
+                    }
+                    firstError?.takeIf { it.isNotBlank() }
+                        ?: errorJson.optString("message").takeIf { it.isNotBlank() }
+                } catch (ignored: Exception) {
+                    null
+                }
+                throw Exception(serverMsg ?: "Unable to complete request. Please try again later.")
+            }
+        } catch (e: Exception) {
+            if (e is SecurityException) throw e
+            val friendly = e.message?.takeIf { it.isNotBlank() } ?: "Unable to communicate with the server. Please try again."
+            throw Exception(friendly)
         }
     }
 }

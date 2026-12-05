@@ -22,6 +22,11 @@ import kotlinx.serialization.Serializable
 ) : NavKey
 @Serializable data object QuranResearchRoute : NavKey
 @Serializable data object SalahRoute : NavKey
+@Serializable data object KidsRoute : NavKey
+@Serializable data class KidsPlayRoute(val slug: String) : NavKey
+@Serializable data object KidsLeaderboardRoute : NavKey
+@Serializable data class KidsFajrRoute(val parent: Boolean = false) : NavKey
+@Serializable data object QuranReadRoute : NavKey
 @Serializable data object SurveyRoute : NavKey
 @Serializable data class WordSearchRoute(val query: String = "") : NavKey
 @Serializable data class InsightQuizRoute(

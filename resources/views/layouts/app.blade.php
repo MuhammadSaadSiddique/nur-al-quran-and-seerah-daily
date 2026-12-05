@@ -164,12 +164,49 @@
     @stack('styles')
 </head>
 
-<body class="min-h-screen flex flex-col bg-slate-50">
+@php
+    $childBand = (auth()->check() && auth()->user()->isChild()) ? auth()->user()->kidsBand() : null;
+    $littleKids = $childBand === 'little';
+    $youngChild = $childBand === 'little' || $childBand === 'growing';
+    $kidsCanvas = request()->routeIs('kids.*')
+        || ($youngChild && request()->routeIs('home', 'welcome', 'prayer'))
+        || ($littleKids && request()->routeIs('lens.surah', 'lens.verse'));
+@endphp
+<body class="min-h-screen flex flex-col {{ $kidsCanvas ? 'bg-[#051B14] text-[#E6F5EE]' : 'bg-slate-50' }}">
+
+    @if($littleKids)
+        <div class="bg-[#0C271F] text-[#E6F5EE] border-b border-[#153F32]" x-data="{ parentOpen: false }">
+            <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+                <a href="{{ route('kids.index') }}" class="text-lg font-black text-[#A7F3D0]">Games</a>
+                <p class="font-black truncate">{{ auth()->user()->publicLabel() }}</p>
+                <button type="button" @click="parentOpen = !parentOpen" class="rounded-full bg-[#FBBF24] text-[#451A03] px-4 py-2 text-sm font-black">Parent</button>
+            </div>
+            <form x-show="parentOpen" x-cloak method="POST" action="{{ route('kids.exit') }}" class="max-w-xl mx-auto px-4 pb-3 flex gap-2">
+                @csrf
+                <input type="password" name="pin" inputmode="numeric" maxlength="6" placeholder="Parent PIN" required autocomplete="off"
+                    class="flex-1 rounded-2xl px-4 py-3 text-slate-900 font-bold">
+                <button class="rounded-2xl bg-[#E6F5EE] text-[#022C22] px-4 py-3 font-black">Leave</button>
+            </form>
+        </div>
+    @endif
+
+    @if(auth()->check() && auth()->user()->isChild() && !$littleKids)
+        <div class="bg-amber-400 text-slate-900">
+            <form method="POST" action="{{ route('kids.exit') }}" class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center gap-2">
+                @csrf
+                <p class="text-sm font-black mr-auto">{{ auth()->user()->publicLabel() }}</p>
+                <input type="password" name="pin" inputmode="numeric" maxlength="6" placeholder="Parent PIN" required autocomplete="off"
+                    class="rounded-xl px-3 py-1.5 text-sm font-bold w-36 text-slate-900">
+                <button class="text-xs font-black uppercase tracking-widest underline">Exit</button>
+            </form>
+        </div>
+    @endif
 
     {{-- Header --}}
+    @unless($littleKids)
     <header class="bg-slate-900/80 backdrop-blur-md border-b border-white/10 text-white shadow-lg sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <a href="{{ route('lens.landing') }}" class="flex items-center space-x-2">
+            <a href="{{ $youngChild ? route('kids.index') : route('lens.landing') }}" class="flex items-center space-x-2">
                 <div class="p-1 rounded-3xl">
                     <img src="{{ asset('eternal.png') }}" alt="The Eternal Echo" class="w-8 h-8 object-contain">
                 </div>
@@ -177,10 +214,14 @@
             </a>
 
             @php
+                $kidsNav = ['route' => 'kids.index', 'label' => 'Kids games', 'icon' => 'M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z'];
+                $fajrNav = ['route' => auth()->check() && auth()->user()->isChild() ? 'kids.fajr' : 'kids.fajr.wall', 'label' => 'Fajr', 'icon' => 'M12 3v2m0 14v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M3 12h2m14 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41M12 8a4 4 0 100 8 4 4 0 000-8z'];
                 if (auth()->check()) {
                     $navItems = [
                         ['route' => 'welcome', 'label' => 'Read Quran', 'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.247 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
                         ['route' => 'seerah', 'label' => 'Seerah', 'icon' => 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z'],
+                        $kidsNav,
+                        $fajrNav,
                         ['route' => 'quran.history', 'label' => 'History', 'icon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
                         ['route' => 'duas.index', 'label' => 'Duas', 'icon' => 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10'],
                         ['route' => 'prayer', 'label' => 'Prayer', 'icon' => 'M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z'],
@@ -190,8 +231,18 @@
                         ['route' => 'themes.index', 'label' => 'Themes', 'icon' => 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
                         ['route' => 'stats', 'label' => 'Progress', 'icon' => 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6'],
                         ['route' => 'leaderboard', 'label' => 'Rankings', 'icon' => 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
+                        ['route' => 'circles.index', 'label' => 'Circles', 'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
                     
                     ];
+                    if ($youngChild) {
+                        $navItems = [
+                            ['route' => 'welcome', 'label' => 'Read Quran', 'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.247 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
+                            ['route' => 'home', 'label' => 'Quizzes', 'icon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
+                            $kidsNav,
+                            $fajrNav,
+                            ['route' => 'prayer', 'label' => 'Prayer', 'icon' => 'M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z'],
+                        ];
+                    }
                     if (auth()->user()->is_admin) {
                         $navItems[] = ['route' => 'admin.questions.index', 'label' => 'Admin', 'icon' => 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z'];
                     }
@@ -205,6 +256,8 @@
                     $navItems = [
                         ['route' => 'welcome', 'label' => 'Read Quran', 'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.247 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
                         ['route' => 'seerah', 'label' => 'Seerah', 'icon' => 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z'],
+                        $kidsNav,
+                        $fajrNav,
                         ['route' => 'quran.history', 'label' => 'History', 'icon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
                         ['route' => 'duas.index', 'label' => 'Duas', 'icon' => 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10'],
                         ['route' => 'prayer', 'label' => 'Prayer', 'icon' => 'M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z'],
@@ -218,9 +271,9 @@
             @endphp
 
             @php
-                $primaryRoutes = auth()->check()
-                    ? ['welcome', 'seerah', 'duas.index', 'home']
-                    : ['welcome', 'seerah', 'duas.index', 'themes.index'];
+                $primaryRoutes = $youngChild
+                    ? ['welcome', 'home', 'kids.index', 'kids.fajr', 'prayer']
+                    : ['welcome', 'seerah', 'kids.index', 'duas.index'];
                 $primaryNav = [];
                 $moreNav = [];
                 foreach ($navItems as $item) {
@@ -234,6 +287,8 @@
                     return match ($item['route']) {
                         'scholars.index' => request()->routeIs('scholars.*'),
                         'researchers.index' => request()->routeIs('researchers.*'),
+                        'kids.index' => request()->routeIs('kids.*') && ! request()->routeIs('kids.fajr', 'kids.fajr.*'),
+                        'kids.fajr', 'kids.fajr.wall' => request()->routeIs('kids.fajr', 'kids.fajr.*'),
                         default => request()->routeIs($item['route']),
                     };
                 };
@@ -273,6 +328,8 @@
             <div class="flex items-center space-x-2">
 
                 @auth
+                    @if(auth()->user()->isChild())
+                    @else
                     @php
                         $streakStatus = auth()->user()->getStreakStatus();
                     @endphp
@@ -332,6 +389,7 @@
                             </svg>
                         </button>
                     </form>
+                    @endif
                 @else
                     <a href="{{ route('login') }}"
                         class="bg-white text-emerald-800 px-6 py-2 rounded-xl text-sm font-black hover:bg-emerald-50 transition-all shadow-lg">
@@ -341,9 +399,10 @@
             </div>
         </div>
     </header>
+    @endunless
 
     {{-- Main Content --}}
-    <main class="flex-grow container mx-auto px-4 py-8 max-w-7xl">
+    <main class="flex-grow px-4 py-8 {{ $kidsCanvas ? 'w-full max-w-none bg-[#051B14]' : 'container mx-auto max-w-7xl' }}">
         @if(session('error'))
             <div class="mb-6 p-4 bg-rose-100 border border-rose-200 rounded-2xl text-rose-700 font-bold animate-fadeIn">
                 {{ session('error') }}
@@ -359,6 +418,7 @@
     </main>
 
     {{-- Footer --}}
+    @unless($littleKids)
     <footer class="bg-slate-900 text-slate-500 py-12 text-center text-sm pb-24 md:pb-12">
         <div class="max-w-7xl mx-auto px-4 space-y-4">
             <p class="opacity-50 text-slate-400">&copy; {{ date('Y') }} The Eternal Echo. <a
@@ -367,8 +427,12 @@
             <div class="flex justify-center">
                 @include('partials.play-store-link')
             </div>
+            @unless($youngChild)
             <div
                 class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-[10px] uppercase font-black tracking-widest text-slate-500">
+                <a href="{{ route('kids.index') }}" class="hover:text-emerald-500 transition-colors">Islamic games for kids</a>
+                <a href="{{ route('kids.fajr.wall') }}" class="hover:text-emerald-500 transition-colors">Kids of Fajr</a>
+                <a href="{{ route('quran.history') }}" class="hover:text-emerald-500 transition-colors">History</a>
                 <a href="{{ route('scholars.index') }}" class="hover:text-emerald-500 transition-colors">Scholars</a>
                 <a href="{{ route('donate') }}" class="text-emerald-400 hover:text-emerald-300 font-black transition-colors">🤲 Sadaqah Jariyah / Donate</a>
                 <a href="{{ route('survey.show') }}" class="text-amber-300 hover:text-amber-200 font-black transition-colors">🗳️ Shape the app: 2-min survey</a>
@@ -376,13 +440,27 @@
                 <a href="{{ route('terms') }}" class="hover:text-emerald-500 transition-colors">Terms of Service</a>
                 <a href="{{ route('account.delete') }}" class="hover:text-rose-400 transition-colors">Delete Account</a>
             </div>
+            @endunless
         </div>
     </footer>
 
     {{-- Mobile Nav --}}
     <div
         class="mobile-bottom-nav md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 flex justify-around p-2 z-50">
-        @foreach(array_slice($navItems, 0, 5) as $item)
+        @php
+            $mobileRoutes = $youngChild
+                ? ['welcome', 'home', 'kids.index', 'kids.fajr', 'prayer']
+                : ['welcome', 'seerah', 'kids.index', 'duas.index', 'prayer'];
+            $mobileNav = [];
+            foreach ($mobileRoutes as $mobileRoute) {
+                foreach ($navItems as $item) {
+                    if ($item['route'] === $mobileRoute) {
+                        $mobileNav[] = $item;
+                    }
+                }
+            }
+        @endphp
+        @foreach($mobileNav as $item)
             <a href="{{ route($item['route']) }}"
                 class="flex flex-col items-center p-2 flex-1 transition-colors {{ $navIsActive($item) ? 'text-emerald-600' : 'text-slate-400' }}">
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"
@@ -393,9 +471,12 @@
             </a>
         @endforeach
     </div>
-    
+    @endunless
+
     {{-- Global App Feedback Widget (Modal & Trigger) --}}
-    @include('partials.app-feedback-modal')
+    @unless(auth()->check() && auth()->user()->isChild())
+        @include('partials.app-feedback-modal')
+    @endunless
 
     @stack('scripts')
     <script>

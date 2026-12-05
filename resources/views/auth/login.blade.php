@@ -133,6 +133,21 @@
                 </button>
             </form>
 
+            <form method="POST" action="{{ route('circles.child-login') }}" x-show="!loading && phase === 'email'" class="space-y-4 border-t border-slate-100 pt-5">
+                @csrf
+                <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Child sign-in</p>
+                <input type="text" name="code" placeholder="Family code" required maxlength="16"
+                    class="w-full p-4 rounded-2xl bg-slate-50 border-2 border-slate-100 font-bold text-slate-800">
+                <input type="text" name="display_name" placeholder="Child name" required maxlength="40"
+                    class="w-full p-4 rounded-2xl bg-slate-50 border-2 border-slate-100 font-bold text-slate-800">
+                <input type="password" name="pin" inputmode="numeric" placeholder="PIN" required maxlength="6"
+                    class="w-full p-4 rounded-2xl bg-slate-50 border-2 border-slate-100 font-bold text-slate-800">
+                @if(session('error'))
+                    <p class="text-rose-600 text-sm font-bold">{{ session('error') }}</p>
+                @endif
+                <button type="submit" class="w-full bg-emerald-800 text-white py-4 rounded-2xl font-black">Enter family circle</button>
+            </form>
+
             {{-- Set Password Phase --}}
             <form x-show="!loading && phase === 'set_password'" @submit.prevent="savePassword" class="space-y-6 animate-fadeIn">
                 <div class="bg-amber-50 p-5 rounded-2xl border border-amber-100 text-center">

@@ -20,6 +20,10 @@ class QuranResearchContributionController extends Controller
             return 'Login required to vote.';
         }
 
+        if ($user->isChild()) {
+            return 'Kids cannot add or edit contributions.';
+        }
+
         if (!empty($user->is_admin)) {
             return null;
         }
@@ -213,6 +217,10 @@ class QuranResearchContributionController extends Controller
      */
     public function create()
     {
+        if (auth()->user()?->isChild()) {
+            return redirect()->route('kids.index')->with('error', 'Kids cannot add or edit contributions.');
+        }
+
         $surahs = DB::table('surahs')->orderBy('number')->get();
         $researchCategories = \App\Models\Category::getQuranResearchCategories();
         return view('quran-research.create', compact('surahs', 'researchCategories'));
@@ -223,6 +231,10 @@ class QuranResearchContributionController extends Controller
      */
     public function store(Request $request)
     {
+        if ($request->user()?->isChild()) {
+            return redirect()->route('kids.index')->with('error', 'Kids cannot add or edit contributions.');
+        }
+
         if ($request->filled('custom_category')) {
             $request->merge(['category' => trim($request->input('custom_category'))]);
         } elseif ($request->input('category') === '__new__' && $request->filled('new_category')) {
@@ -427,6 +439,12 @@ class QuranResearchContributionController extends Controller
                 'status' => 'error',
                 'message' => 'Unauthorized. Please log in to submit a contribution.',
             ], 401);
+        }
+        if ($user->isChild()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Kids cannot add or edit contributions.',
+            ], 403);
         }
 
         if ($request->filled('custom_category')) {

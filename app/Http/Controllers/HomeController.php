@@ -32,6 +32,10 @@ class HomeController extends Controller
 
         $engagement = $this->engagementService->todayStatus($user);
 
+        if ($user->isChild() && $user->kidsBand() !== 'teen') {
+            return view('kids.quiz-page', compact('user', 'quranThemes', 'seerahThemes', 'engagement'));
+        }
+
         return view('home', compact('user', 'quranThemes', 'seerahThemes', 'engagement'));
     }
 }

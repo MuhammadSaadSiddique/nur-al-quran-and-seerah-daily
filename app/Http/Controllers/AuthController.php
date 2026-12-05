@@ -46,8 +46,23 @@ class AuthController extends Controller
 
     public function requestOtp(Request $request)
     {
+        $email = strtolower(trim((string) $request->input('email')));
+        if (\App\Models\User::isReservedChildEmail($email)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Use the family code and PIN for this profile.',
+            ], 400);
+        }
+
         $request->validate(['email' => 'required|email']);
         $email = strtolower(trim($request->email));
+
+        if ($this->rejectsChildEmail($email)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Use the family code and PIN for this profile.',
+            ], 400);
+        }
 
         if (OtpRateLimiter::tooManyRequests($email, 'request')) {
             return response()->json([
@@ -93,6 +108,10 @@ class AuthController extends Controller
         ]);
 
         $email = strtolower(trim($request->email));
+
+        if ($this->rejectsChildEmail($email)) {
+            return response()->json(['error' => 'Use the family code and PIN for this profile.'], 400);
+        }
 
         if (OtpRateLimiter::tooManyRequests($email, 'verify')) {
             return response()->json(['error' => 'Too many verification attempts. Please try again later.'], 429);
@@ -275,6 +294,13 @@ class AuthController extends Controller
         ]);
 
         $email = strtolower(trim($request->email));
+        if ($this->rejectsChildEmail($email)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Use the family code and PIN for this profile.',
+            ], 400);
+        }
+
         $user = User::where('email', $email)->first();
 
         if ($user && !empty($user->password)
@@ -294,5 +320,16 @@ class AuthController extends Controller
             'success' => false,
             'error' => 'Invalid email or password.',
         ], 400);
+    }
+
+    private function rejectsChildEmail(string $email): bool
+    {
+        if (\App\Models\User::isReservedChildEmail($email)) {
+            return true;
+        }
+
+        $user = \App\Models\User::where('email', $email)->first();
+
+        return $user?->isChild() ?? false;
     }
 }

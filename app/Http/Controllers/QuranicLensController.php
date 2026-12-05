@@ -48,6 +48,12 @@ class QuranicLensController extends Controller
             $chapters = $this->getStaticChaptersFallback();
         }
 
+        if ($request->user()?->isChild() && $request->user()->kidsBand() !== 'teen') {
+            $completedSurahs = $request->user()->getCompletedSurahs();
+
+            return view('kids.quran-page', compact('chapters', 'completedSurahs'));
+        }
+
         $paginatedData = null;
         $searchResults = null;
 
@@ -1050,6 +1056,20 @@ class QuranicLensController extends Controller
 
         $scienceCategories = $this->getScienceCategories();
 
-        return view('quranic-lens.landing', compact('stats', 'scienceCategories'));
+        $fajrPosts = collect();
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('fajr_posts')) {
+                $fajrPosts = \App\Models\FajrPost::query()
+                    ->where('status', \App\Models\FajrPost::STATUS_APPROVED)
+                    ->with('child')
+                    ->orderByDesc('activity_date')
+                    ->orderByDesc('id')
+                    ->limit(6)
+                    ->get();
+            }
+        } catch (\Exception $e) {
+        }
+
+        return view('quranic-lens.landing', compact('stats', 'scienceCategories', 'fajrPosts'));
     }
 }

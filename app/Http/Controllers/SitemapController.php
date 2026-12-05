@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Dua;
 use App\Models\Scholar;
 use App\Models\Theme;
+use App\Support\KidsGames;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
 
@@ -71,6 +72,32 @@ class SitemapController extends Controller
                 'changefreq' => 'daily',
                 'priority' => '0.8',
             ];
+        }
+
+        if (Route::has('kids.fajr.wall')) {
+            $urls[] = [
+                'loc' => route('kids.fajr.wall'),
+                'lastmod' => now()->startOfDay()->toAtomString(),
+                'changefreq' => 'daily',
+                'priority' => '0.8',
+            ];
+        }
+
+        if (Route::has('kids.index')) {
+            $urls[] = [
+                'loc' => route('kids.index'),
+                'lastmod' => now()->startOfDay()->toAtomString(),
+                'changefreq' => 'weekly',
+                'priority' => '0.8',
+            ];
+            foreach (KidsGames::all() as $game) {
+                $urls[] = [
+                    'loc' => route('kids.play', $game['slug']),
+                    'lastmod' => now()->startOfDay()->toAtomString(),
+                    'changefreq' => 'weekly',
+                    'priority' => '0.6',
+                ];
+            }
         }
 
         // 8. Dynamic Approved Duas

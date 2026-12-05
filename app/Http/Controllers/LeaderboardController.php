@@ -24,6 +24,7 @@ class LeaderboardController extends Controller
                 . ' + COALESCE((SELECT SUM(points) FROM user_point_awards WHERE user_point_awards.user_id = users.id AND user_point_awards.created_at >= ?), 0))';
 
             $topUsers = User::query()
+                ->publicRanking()
                 ->select('users.*')
                 ->selectRaw($weeklyScore . ' as weekly_score', [$weekStart, $weekStart])
                 ->orderByDesc('weekly_score')
@@ -46,9 +47,9 @@ class LeaderboardController extends Controller
                 $currentUser->display_score = $currentUserWeeklyScore;
             }
 
-            $currentUserRank = User::whereRaw($weeklyScore . ' > ?', [$weekStart, $weekStart, $currentUserWeeklyScore])->count() + 1;
+            $currentUserRank = User::publicRanking()->whereRaw($weeklyScore . ' > ?', [$weekStart, $weekStart, $currentUserWeeklyScore])->count() + 1;
         } else {
-            $topUsers = User::orderBy('total_score', 'desc')
+            $topUsers = User::publicRanking()->orderBy('total_score', 'desc')
                 ->orderBy('total_questions', 'desc')
                 ->limit(100)
                 ->get()
@@ -59,7 +60,7 @@ class LeaderboardController extends Controller
 
             $currentUserRank = 0;
             if ($currentUser) {
-                $currentUserRank = User::where(function ($query) use ($currentUser) {
+                $currentUserRank = User::publicRanking()->where(function ($query) use ($currentUser) {
                     $query->where('total_score', '>', $currentUser->total_score)
                         ->orWhere(function ($q) use ($currentUser) {
                             $q->where('total_score', $currentUser->total_score)

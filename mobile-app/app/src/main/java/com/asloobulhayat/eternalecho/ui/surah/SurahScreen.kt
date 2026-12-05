@@ -555,6 +555,7 @@ fun QuranicLinkageBottomSheet(
     val userName = remember { prefs.getString("user_name", "") ?: "" }
     val userEmail = remember { prefs.getString("user_email", "") ?: "" }
     val isLoggedIn = userId > 0
+    val canContribute = !com.asloobulhayat.eternalecho.ui.kids.KidsLock.active(sheetContext)
     val repository = remember { DefaultDataRepository() }
     var websiteTranslations by remember(surahNumber, verseNumber) {
         mutableStateOf(verse?.translations.orEmpty())
@@ -975,8 +976,10 @@ fun QuranicLinkageBottomSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
-                                    Button(onClick = { showContributeSheet = true }) {
-                                        Text("➕ Add Video / Research")
+                                    if (canContribute) {
+                                        Button(onClick = { showContributeSheet = true }) {
+                                            Text("➕ Add Video / Research")
+                                        }
                                     }
                                 }
                             }
@@ -999,7 +1002,7 @@ fun QuranicLinkageBottomSheet(
                                             } catch (_: Exception) {}
                                         },
                                         onVerifyClick = {
-                                            if (isLoggedIn) {
+                                            if (isLoggedIn && canContribute) {
                                                 selectedItemForVerify = item
                                             }
                                         }
@@ -1070,8 +1073,10 @@ fun QuranicLinkageBottomSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
-                                    Button(onClick = { showContributeSheet = true }) {
-                                        Text("➕ Add Video / Research")
+                                    if (canContribute) {
+                                        Button(onClick = { showContributeSheet = true }) {
+                                            Text("➕ Add Video / Research")
+                                        }
                                     }
                                 }
                             }

@@ -7,6 +7,9 @@ import com.asloobulhayat.eternalecho.AuthRoute
 import com.asloobulhayat.eternalecho.DuaDetailRoute
 import com.asloobulhayat.eternalecho.DuasRoute
 import com.asloobulhayat.eternalecho.InsightQuizRoute
+import com.asloobulhayat.eternalecho.KidsLeaderboardRoute
+import com.asloobulhayat.eternalecho.KidsPlayRoute
+import com.asloobulhayat.eternalecho.KidsRoute
 import com.asloobulhayat.eternalecho.Main
 import com.asloobulhayat.eternalecho.OnboardingRoute
 import com.asloobulhayat.eternalecho.PlayThemeQuiz
@@ -33,6 +36,9 @@ object ScreenAnalytics {
             is DuaDetailRoute -> log(context, "Dua Detail", "DuaDetailScreen")
             is QuranResearchRoute -> log(context, "Quran Research", "QuranResearchScreen")
             is SalahRoute -> log(context, "Salah Times", "SalahScreen")
+            is KidsRoute -> log(context, "Kids Games", "KidsShelfScreen")
+            is KidsLeaderboardRoute -> log(context, "Kids Leaderboard", "KidsLeaderboardScreen")
+            is KidsPlayRoute -> log(context, "Kids Game", "KidsPlayScreen", mapOf("game" to route.slug))
             is SurahNavKey -> log(
                 context,
                 "Surah",

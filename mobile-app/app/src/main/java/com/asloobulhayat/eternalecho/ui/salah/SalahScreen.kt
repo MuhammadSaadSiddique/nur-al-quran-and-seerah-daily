@@ -126,6 +126,7 @@ fun SalahScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val canContribute = !com.asloobulhayat.eternalecho.ui.kids.KidsLock.active(context)
     val app = context.applicationContext as Application
     val vm: SalahViewModel = viewModel(key = "salah") { SalahViewModel(app) }
 
@@ -262,12 +263,14 @@ fun SalahScreen(
                     )
                 }
 
-                item(key = "sadaqah") {
-                    SadaqahJariyahCard(
-                        isLoggedIn = vm.isLoggedIn,
-                        summary = state.summary,
-                        onAdd = { requireLogin { showAdd = true } }
-                    )
+                if (canContribute) {
+                    item(key = "sadaqah") {
+                        SadaqahJariyahCard(
+                            isLoggedIn = vm.isLoggedIn,
+                            summary = state.summary,
+                            onAdd = { requireLogin { showAdd = true } }
+                        )
+                    }
                 }
 
                 item(key = "nearby_header") {
@@ -322,6 +325,7 @@ fun SalahScreen(
                             EmptyNearbyCard(
                                 searching = state.searchQuery.isNotBlank(),
                                 radiusKm = state.radiusKm,
+                                canAdd = canContribute,
                                 onAdd = { requireLogin { showAdd = true } },
                                 onWiden = { vm.setRadius(25.0) }
                             )
@@ -335,6 +339,7 @@ fun SalahScreen(
                             busy = state.busyMosqueId == mosque.id,
                             is24 = is24,
                             onFavorite = { favoriteSheetFor = mosque },
+                            canContribute = canContribute,
                             onConfirm = { requireLogin { vm.confirmTimes(mosque) } },
                             onEdit = { requireLogin { editTimesFor = mosque } },
                             onEditDetails = { requireLogin { editDetailsFor = mosque } },
@@ -385,6 +390,7 @@ fun SalahScreen(
                 vm.clearFavorite(prayer)
                 pickFor = null
             },
+            canAdd = canContribute,
             onAdd = {
                 pickFor = null
                 requireLogin { showAdd = true }
@@ -794,7 +800,7 @@ private fun NearbyHeader(
 }
 
 @Composable
-private fun EmptyNearbyCard(searching: Boolean, radiusKm: Double, onAdd: () -> Unit, onWiden: () -> Unit) {
+private fun EmptyNearbyCard(searching: Boolean, radiusKm: Double, canAdd: Boolean = true, onAdd: () -> Unit, onWiden: () -> Unit) {
     EchoCard {
         Text(
             if (searching) "No mosque matches that search yet." else "No mosques added within ${radiusKm.toInt()} km yet.",
@@ -802,13 +808,15 @@ private fun EmptyNearbyCard(searching: Boolean, radiusKm: Double, onAdd: () -> U
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(4.dp))
-        Text(
-            "Be the first to add one. It takes a minute, and everyone nearby benefits.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(12.dp))
-        EchoPrimaryButton(text = "Add a mosque", onClick = onAdd)
+        if (canAdd) {
+            Text(
+                "Be the first to add one. It takes a minute, and everyone nearby benefits.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            EchoPrimaryButton(text = "Add a mosque", onClick = onAdd)
+        }
         if (!searching && radiusKm < 25.0) {
             TextButton(onClick = onWiden, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Search 25 km instead") }
         }
@@ -823,6 +831,7 @@ private fun MosqueCard(
     busy: Boolean,
     is24: Boolean,
     onFavorite: () -> Unit,
+    canContribute: Boolean = true,
     onConfirm: () -> Unit,
     onEdit: () -> Unit,
     onEditDetails: () -> Unit,
@@ -871,19 +880,21 @@ private fun MosqueCard(
             mosque.distanceKm?.let {
                 Text(formatDistance(it), style = MaterialTheme.typography.labelLarge, color = scheme.primary, fontWeight = FontWeight.Bold)
             }
-            Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Edit facilities & details") }, onClick = {
-                        menuOpen = false
-                        onEditDetails()
-                    })
-                    DropdownMenuItem(text = { Text("Report a problem") }, onClick = {
-                        menuOpen = false
-                        onReport()
-                    })
+            if (canContribute) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Edit facilities & details") }, onClick = {
+                            menuOpen = false
+                            onEditDetails()
+                        })
+                        DropdownMenuItem(text = { Text("Report a problem") }, onClick = {
+                            menuOpen = false
+                            onReport()
+                        })
+                    }
                 }
             }
         }
@@ -982,23 +993,25 @@ private fun MosqueCard(
                 icon = { Icon(if (favoriteFor.isEmpty()) Icons.Outlined.StarOutline else Icons.Default.Star, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 onClick = onFavorite
             )
-            if (mosque.hasAnyTime) {
+            if (canContribute && mosque.hasAnyTime) {
                 ActionChip(
                     label = if (busy) "Confirming…" else "Times correct",
                     icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     onClick = { if (!busy) onConfirm() }
                 )
             }
-            ActionChip(
-                label = if (mosque.hasAnyTime) "Update" else "Add times",
-                icon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                onClick = onEdit
-            )
-            ActionChip(
-                label = "Details",
-                icon = { Icon(Icons.Default.Accessible, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                onClick = onEditDetails
-            )
+            if (canContribute) {
+                ActionChip(
+                    label = if (mosque.hasAnyTime) "Update" else "Add times",
+                    icon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = onEdit
+                )
+                ActionChip(
+                    label = "Details",
+                    icon = { Icon(Icons.Default.Accessible, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = onEditDetails
+                )
+            }
             ActionChip(
                 label = "Directions",
                 icon = { Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(18.dp)) },
@@ -1094,6 +1107,7 @@ private fun ChooseMosqueSheet(
     onDismiss: () -> Unit,
     onChoose: (Mosque) -> Unit,
     onClear: () -> Unit,
+    canAdd: Boolean = true,
     onAdd: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -1156,8 +1170,10 @@ private fun ChooseMosqueSheet(
                     }
                 }
             }
-            item {
-                TextButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("My mosque isn't listed — add it") }
+            if (canAdd) {
+                item {
+                    TextButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("My mosque isn't listed — add it") }
+                }
             }
         }
     }

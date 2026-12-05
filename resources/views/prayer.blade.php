@@ -3,11 +3,15 @@
 @section('meta_description', 'Today’s salah times for your location. Opening this page completes your daily prayer task.')
 
 @section('content')
-    <div class="max-w-xl mx-auto space-y-8 pb-10 animate-fadeIn" x-data="prayerPage()">
+    @php $childSalah = auth()->check() && auth()->user()->isChild() && auth()->user()->kidsBand() !== 'teen'; @endphp
+    <div class="max-w-xl mx-auto space-y-8 pb-10 animate-fadeIn {{ $childSalah ? '-mx-4 -my-8 px-4 py-8 bg-[#051B14] text-[#E6F5EE] min-h-[70vh]' : '' }}" x-data="prayerPage()">
         <div class="text-center space-y-3">
-            <p class="text-xs font-black uppercase tracking-[0.2em] text-emerald-700">Salah</p>
-            <h1 class="text-3xl font-black text-slate-900 md:text-4xl">Prayer times</h1>
-            <p class="text-slate-600 font-medium">Fajr and Isha use the Karachi method. Asr uses the Hanafi shadow.</p>
+            @if($childSalah)
+                <a href="{{ route('kids.index') }}" class="text-sm font-black text-[#10B981]">← Games</a>
+            @endif
+            <p class="text-xs font-black uppercase tracking-[0.2em] {{ $childSalah ? 'text-[#FBBF24]' : 'text-emerald-700' }}">Salah</p>
+            <h1 class="text-4xl font-black {{ $childSalah ? 'text-[#E6F5EE]' : 'text-slate-900' }}">Prayer times</h1>
+            <p class="font-medium {{ $childSalah ? 'text-[#A3C7B9]' : 'text-slate-600' }}">{{ $childSalah ? 'These are the salah times for today.' : 'Fajr and Isha use the Karachi method. Asr uses the Hanafi shadow.' }}</p>
         </div>
 
         @if($points > 0)
@@ -40,6 +44,13 @@
                 class="w-full bg-slate-900 text-white py-4 rounded-xl font-black hover:bg-emerald-800 transition-all">
                 Use my location again
             </button>
+            @if($childSalah && auth()->user()->kidsBand() === 'little')
+                <a href="{{ route('kids.index') }}" class="block text-center text-lg font-black text-[#FBBF24]">Back to games</a>
+            @else
+                <a href="{{ $childSalah ? route('kids.fajr') : route('kids.fajr.wall') }}" class="block text-center font-black {{ $childSalah ? 'text-[#FBBF24]' : 'text-emerald-700' }}">
+                    {{ $childSalah ? 'Add today’s Kids of Fajr story' : 'Kids of Fajr stories' }}
+                </a>
+            @endif
         @else
             <div class="bg-white rounded-[2rem] p-8 shadow-xl border border-slate-100 space-y-4 text-center">
                 <p class="text-slate-600 font-medium">Share your location to see today’s salah times.</p>

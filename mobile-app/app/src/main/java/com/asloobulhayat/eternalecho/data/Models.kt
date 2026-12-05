@@ -411,3 +411,36 @@ data class UserProfileStats(
     val difficulty: DifficultyStatsGroup = DifficultyStatsGroup(),
     val hasPassword: Boolean = false
 )
+
+data class CircleSummary(
+    val id: Int,
+    val name: String,
+    val kind: String,
+    val inviteCode: String?,
+    val role: String,
+    val memberCount: Int,
+    val canManage: Boolean
+)
+
+data class CircleRanking(
+    val rank: Int,
+    val userId: Int,
+    val name: String,
+    val score: Int,
+    val totalQuestions: Int,
+    val role: String,
+    val isChild: Boolean
+)
+
+data class CircleDetail(
+    val circle: CircleSummary,
+    val period: String,
+    val rankings: List<CircleRanking>
+)
+
+data class ChildSession(
+    val token: String,
+    val userId: Int,
+    val name: String,
+    val age: Int = 0
+)

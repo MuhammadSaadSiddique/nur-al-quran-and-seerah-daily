@@ -194,7 +194,7 @@
                             {{-- Top Metadata Pill Row --}}
                             <div class="flex items-center justify-between gap-2">
                                 <span class="bg-indigo-50 text-indigo-700 font-black text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border border-indigo-100">
-                                    Surah {{ $item->surah_number }}:{{ $item->verse_number }}
+                                    {{ $item->scopeLabel() }}
                                 </span>
                                 @if($isPending)
                                     <span class="bg-amber-100 text-amber-800 font-black text-[10px] uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-amber-200">

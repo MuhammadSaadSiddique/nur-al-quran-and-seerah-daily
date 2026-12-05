@@ -38,6 +38,10 @@ class User extends Authenticatable
         'difficulty_stats',
         'bookmarked_questions',
         'seerah_quiz_best_score',
+        'account_kind',
+        'child_age',
+        'managed_by_user_id',
+        'email_verified_at',
         'streak_count',
         'longest_streak',
         'last_streak_date',
@@ -83,6 +87,13 @@ class User extends Authenticatable
     protected static function booted(): void
     {
         static::saving(function (User $user) {
+            if ($user->account_kind === 'child') {
+                $user->is_admin = false;
+                $user->is_researcher = false;
+            }
+        });
+
+        static::saving(function (User $user) {
             if (!$user->isDirty('is_admin') && !$user->isDirty('is_researcher')) {
                 return;
             }
@@ -116,12 +127,90 @@ class User extends Authenticatable
             'expert_category_id' => 'integer',
             'contribution_points' => 'integer',
             'reward_points' => 'integer',
+            'child_age' => 'integer',
         ];
     }
 
     public function pointAwards()
     {
         return $this->hasMany(UserPointAward::class);
+    }
+
+    public function managedBy()
+    {
+        return $this->belongsTo(self::class, 'managed_by_user_id');
+    }
+
+    public function managedChildren()
+    {
+        return $this->hasMany(self::class, 'managed_by_user_id');
+    }
+
+    public function circleMemberships()
+    {
+        return $this->hasMany(CircleMember::class);
+    }
+
+    public function isChild(): bool
+    {
+        return $this->account_kind === 'child';
+    }
+
+    /**
+     * little is 4–7, growing is 8–12, teen is 13–16.
+     * A child with no age yet stays on the 8–12 shelf.
+     */
+    public function kidsBand(): string
+    {
+        $age = $this->child_age;
+        if ($age === null) {
+            return 'growing';
+        }
+        $age = (int) $age;
+        if ($age <= 7) {
+            return 'little';
+        }
+        if ($age >= 13) {
+            return 'teen';
+        }
+
+        return 'growing';
+    }
+
+    public function publicLabel(): string
+    {
+        $name = trim((string) ($this->display_name ?: $this->name));
+        if ($name !== '') {
+            return $name;
+        }
+
+        if ($this->isChild()) {
+            return 'Student';
+        }
+
+        $email = (string) $this->email;
+
+        return str_contains($email, '@') ? explode('@', $email)[0] : 'User';
+    }
+
+    public function scopePublicRanking($query)
+    {
+        try {
+            if (!Schema::hasColumn('users', 'account_kind')) {
+                return $query;
+            }
+        } catch (\Throwable) {
+            return $query;
+        }
+
+        return $query->where(function ($inner) {
+            $inner->where('account_kind', 'standard')->orWhereNull('account_kind');
+        });
+    }
+
+    public static function isReservedChildEmail(string $email): bool
+    {
+        return str_ends_with(strtolower(trim($email)), '@students.invalid');
     }
 
     public function referredBy()
@@ -139,6 +228,10 @@ class User extends Authenticatable
      */
     public function ensureAffiliateCode(): string
     {
+        if ($this->isChild()) {
+            return '';
+        }
+
         if (!empty($this->affiliate_code)) {
             return (string) $this->affiliate_code;
         }
@@ -192,7 +285,7 @@ class User extends Authenticatable
     public function claimAffiliate(?string $code): int
     {
         $code = strtolower(trim((string) $code));
-        if ($code === '' || $this->referred_by) {
+        if ($code === '' || $this->referred_by || $this->isChild()) {
             return 0;
         }
 

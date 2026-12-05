@@ -19,9 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Website visitor analytics (Admin → Visitors).
         $middleware->web(append: [
             \App\Http\Middleware\TrackVisits::class,
+            \App\Http\Middleware\RestrictChildToKidsGames::class,
         ]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\IsAdmin::class,
+            'adult' => \App\Http\Middleware\EnsureAdultAccount::class,
             'researcher' => \App\Http\Middleware\IsResearcher::class,
             'researcher.pledge' => \App\Http\Middleware\EnsureResearcherPledged::class,
         ]);

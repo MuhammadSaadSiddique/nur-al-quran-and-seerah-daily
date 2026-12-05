@@ -213,6 +213,7 @@ fun HomeScreen(
     onDeepDiveClick: () -> Unit = {},
     onReadDuasClick: () -> Unit = {},
     onSalahClick: () -> Unit = {},
+    onKidsClick: () -> Unit = {},
     onSurveyClick: (() -> Unit)? = null,
     onReflectClick: () -> Unit = {},
     onReadingProgressClick: () -> Unit = {},
@@ -369,6 +370,15 @@ fun HomeScreen(
                     com.asloobulhayat.eternalecho.ui.salah.SalahHomeCard(
                         palette = palette,
                         onClick = onSalahClick
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                FadeSlideIn(delayMillis = 30) {
+                    com.asloobulhayat.eternalecho.ui.kids.KidsHomeCard(
+                        palette = palette,
+                        onClick = onKidsClick
                     )
                 }
 

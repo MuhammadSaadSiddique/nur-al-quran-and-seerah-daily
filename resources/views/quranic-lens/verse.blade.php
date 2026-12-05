@@ -668,6 +668,7 @@
 
                 {{-- Action Panel for Submissions --}}
                 @auth
+                    @unless(auth()->user()->isChild())
                     <div class="border-t border-slate-50 pt-6 space-y-4">
                         <div class="flex items-center justify-between">
                             <h4 class="text-sm font-black text-slate-800 uppercase tracking-widest">Collaborate on this Lens</h4>
@@ -747,6 +748,7 @@
                             </form>
                         </div>
                     </div>
+                    @endunless
                 @else
                     <div class="text-center py-4 bg-amber-50 rounded-2xl border border-amber-100 text-xs font-bold text-amber-800">
                         Please <a href="{{ route('login') }}" class="underline hover:text-amber-900">login</a> to participate in mapping this verse.
@@ -757,6 +759,7 @@
     </div>
 
     {{-- Word Tag Modal --}}
+    @unless(auth()->check() && auth()->user()->isChild())
     <div x-show="showWordTagModal" x-cloak
         class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-6 animate-fadeIn"
         @click.self="showWordTagModal = false">
@@ -878,6 +881,7 @@
             </form>
         </div>
     </div>
+    @endunless
 </div>
 @endsection
 

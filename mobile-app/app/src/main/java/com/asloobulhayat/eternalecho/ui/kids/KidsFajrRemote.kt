@@ -48,6 +48,10 @@ object FajrLinks {
         return v2Base.trimEnd('/').removeSuffix("/api/v2")
     }
 
+    fun kidsRoot(v2Base: String): String {
+        return siteRoot(v2Base).trimEnd('/') + "/api/kids"
+    }
+
     fun absolute(v2Base: String, path: String?): String? {
         if (path.isNullOrBlank()) return null
         if (path.startsWith("http://") || path.startsWith("https://")) return path

@@ -29,7 +29,7 @@ object ApiClient {
     private const val OBFUSCATION_KEY: Byte = 0x5A
 
     val BASE_URL: String
-        get() = "http://192.168.1.80:8000/api/v1/mobile.php"//AppSecurity.deobfuscate(OBFUSCATED_BASE_URL, OBFUSCATION_KEY)
+        get() = "http://192.168.1.81:8000/api/v1/mobile.php"//AppSecurity.deobfuscate(OBFUSCATED_BASE_URL, OBFUSCATION_KEY)
 
     const val ACCOUNT_DELETE_URL: String = "https://theeternalecho.asloobulhayat.com/delete-account"
     const val DONATION_URL: String = "https://whop.com/asloob-ul-hayat/eternal-echo-sadaqah-jariyah-support/"
@@ -1699,7 +1699,7 @@ object ApiClient {
         }
     }
 
-    const val V2_BASE_URL = "http://192.168.1.80:8000/api/v2"//"https://theeternalecho.asloobulhayat.com/api/v2"
+    const val V2_BASE_URL = "http://192.168.1.81:8000/api/v2"//"https://theeternalecho.asloobulhayat.com/api/v2"
 
     suspend fun fetchCircles(): List<CircleSummary> {
         val data = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/circles"))
@@ -1764,6 +1764,237 @@ object ApiClient {
         )
     }
 
+    suspend fun addCatalogBook(
+        title: String,
+        authors: List<String>,
+        pages: Int,
+        sourceUrl: String,
+        description: String = "",
+        cover: ByteArray? = null,
+        coverName: String = "cover.jpg"
+    ): Int {
+        val fields = linkedMapOf(
+            "title" to title,
+            "total_pages" to pages.toString(),
+            "source_url" to sourceUrl,
+            "description" to description
+        )
+        val (type, body) = bookMultipart(fields, authors, cover, coverName)
+        return try {
+            v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books", rawBody = body, contentType = type)).optInt("id")
+        } catch (e: ExistingBookException) {
+            e.bookId
+        }
+    }
+
+    suspend fun fetchCatalogBooks(): List<CatalogBook> {
+        val rows = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/books")).optJSONArray("books")
+        if (rows == null) return emptyList()
+        return List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            val authors = row.optJSONArray("authors")
+            CatalogBook(
+                id = row.optInt("id"),
+                title = row.optString("title"),
+                author = row.optString("author"),
+                authors = if (authors == null) emptyList() else List(authors.length()) { authors.optString(it) }.filter { it.isNotBlank() },
+                coverUrl = row.optString("cover_url").let { coverOnThisPhone(it) },
+                description = row.optString("description"),
+                totalPages = row.optInt("total_pages"),
+                openOutside = row.optBoolean("open_outside"),
+                reading = row.optInt("reading"),
+                finished = row.optInt("finished")
+            )
+        }
+    }
+
+    suspend fun fetchBookCircle(bookId: Int): BookCircle {
+        return parseBookCircle(v2Data(makeJsonRequest("GET", "$V2_BASE_URL/books/$bookId")))
+    }
+
+    suspend fun joinBook(bookId: Int, pagesPerDay: Int): BookMemberRow {
+        val body = JSONObject().put("pages_per_day", pagesPerDay)
+        return parseBookMember(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/join", body)))
+    }
+
+    suspend fun logBookAlreadyRead(bookId: Int, rating: Int, review: String): BookMemberRow {
+        val body = JSONObject().put("rating", rating).put("body", review)
+        return parseBookMember(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/already-read", body)))
+    }
+
+    suspend fun recordBookProgress(bookId: Int, page: Int): BookMemberRow {
+        val body = JSONObject().put("page", page)
+        return parseBookMember(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/progress", body)))
+    }
+
+    suspend fun bookmarkBookPage(bookId: Int, page: Int, label: String): BookMemberRow {
+        val body = JSONObject().put("page", page).put("label", label)
+        return parseBookMember(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/bookmarks", body)))
+    }
+
+    suspend fun reviewBook(bookId: Int, rating: Int, review: String): BookMemberRow {
+        val body = JSONObject().put("rating", rating).put("body", review)
+        return parseBookMember(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/review", body)))
+    }
+
+    suspend fun fetchBookNotes(bookId: Int, page: Int): List<BookNoteItem> {
+        val rows = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/books/$bookId/notes?page=$page")).optJSONArray("notes")
+        return parseBookNotes(rows)
+    }
+
+    suspend fun addBookNote(bookId: Int, page: Int, body: String, word: String, kind: String, visibility: String, parentId: Int = 0) {
+        val payload = JSONObject()
+            .put("page", page)
+            .put("body", body)
+            .put("word", word)
+            .put("kind", kind)
+            .put("visibility", visibility)
+        if (parentId > 0) payload.put("parent_id", parentId)
+        v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/notes", payload))
+    }
+
+    suspend fun reportBookUrl(bookId: Int, suggestedUrl: String) {
+        val body = JSONObject().put("suggested_url", suggestedUrl)
+        v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/report-url", body))
+    }
+
+    suspend fun fetchCompletedBooks(): List<CompletedBook> {
+        val rows = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/books/completed")).optJSONArray("books")
+        if (rows == null) return emptyList()
+        return List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            CompletedBook(
+                bookId = row.optInt("book_id"),
+                title = row.optString("title"),
+                author = row.optString("author"),
+                completedAt = row.optString("completed_at"),
+                completionSource = row.optString("completion_source"),
+                rating = row.optInt("rating"),
+                review = row.optString("review")
+            )
+        }
+    }
+
+    suspend fun downloadBookPdf(
+        bookId: Int,
+        dest: java.io.File,
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> }
+    ) = withContext(Dispatchers.IO) {
+        dest.parentFile?.mkdirs()
+        val partial = java.io.File(dest.parentFile, dest.name + ".part")
+        if (partial.exists()) partial.delete()
+        val conn = URL("$V2_BASE_URL/books/$bookId/file").openConnection() as HttpURLConnection
+        conn.requestMethod = "GET"
+        conn.connectTimeout = 20000
+        conn.readTimeout = 120000
+        applyAuthHeader(conn)
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val message = try {
+                    JSONObject(err).optString("message")
+                } catch (_: Exception) {
+                    ""
+                }
+                throw Exception(message.ifBlank { "The book file could not be opened." })
+            }
+            val total = conn.contentLengthLong
+            conn.inputStream.use { input ->
+                partial.outputStream().use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    var done = 0L
+                    var reported = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        done += count
+                        if (done - reported >= 64 * 1024) {
+                            reported = done
+                            withContext(Dispatchers.Main) { onProgress(done, total) }
+                        }
+                    }
+                    withContext(Dispatchers.Main) { onProgress(done, if (total > 0) total else done) }
+                }
+            }
+            val head = ByteArray(5)
+            partial.inputStream().use { stream -> stream.read(head) }
+            if (head.decodeToString() != "%PDF-") {
+                partial.delete()
+                throw Exception("The book file could not be opened.")
+            }
+            if (dest.exists()) dest.delete()
+            if (!partial.renameTo(dest)) {
+                partial.copyTo(dest, overwrite = true)
+                partial.delete()
+            }
+        } catch (e: Exception) {
+            partial.delete()
+            throw e
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun parseBookCircle(item: JSONObject): BookCircle {
+        val summary = item.optJSONObject("summary") ?: JSONObject()
+        val membership = item.optJSONObject("membership")?.let { parseBookMember(it) }
+        return BookCircle(
+            id = item.optInt("id"),
+            title = item.optString("title"),
+            author = item.optString("author"),
+            description = item.optString("description"),
+            totalPages = item.optInt("total_pages"),
+            sourceUrl = item.optString("source_url"),
+            openOutside = item.optBoolean("open_outside"),
+            reading = summary.optInt("reading"),
+            awaitingReview = summary.optInt("awaiting_review"),
+            finished = summary.optInt("finished"),
+            joined = summary.optInt("joined"),
+            membership = membership,
+            board = parseBoard(item.optJSONArray("board"))
+        )
+    }
+
+    private fun parseBoard(rows: org.json.JSONArray?): List<BookMemberRow> {
+        if (rows == null) return emptyList()
+        return List(rows.length()) { index -> parseBookMember(rows.getJSONObject(index)) }
+    }
+
+    private fun parseBookMember(row: JSONObject): BookMemberRow {
+        return BookMemberRow(
+            userId = row.optInt("user_id"),
+            name = row.optString("name"),
+            isChild = row.optBoolean("is_child"),
+            status = row.optString("status"),
+            completionSource = row.optString("completion_source"),
+            currentPage = row.optInt("current_page"),
+            furthestPage = row.optInt("furthest_page"),
+            totalPages = row.optInt("total_pages"),
+            percent = row.optInt("percent"),
+            pagesPerDay = if (row.isNull("pages_per_day")) null else row.optInt("pages_per_day").takeIf { it > 0 },
+            pagesToday = row.optInt("pages_today"),
+            daysGoalMet = row.optInt("days_goal_met")
+        )
+    }
+
+    private fun parseBookNotes(rows: org.json.JSONArray?): List<BookNoteItem> {
+        if (rows == null) return emptyList()
+        return List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            BookNoteItem(
+                id = row.optInt("id"),
+                page = row.optInt("page"),
+                word = row.optString("word"),
+                body = row.optString("body"),
+                kind = row.optString("kind"),
+                name = row.optString("name"),
+                replies = parseBookNotes(row.optJSONArray("replies"))
+            )
+        }
+    }
+
     private fun v2Data(jsonStr: String): JSONObject {
         val json = JSONObject(jsonStr)
         if (json.optString("status") != "success") {
@@ -1793,7 +2024,54 @@ object ApiClient {
         )
     }
 
-    private suspend fun makeJsonRequest(method: String, urlStr: String, body: JSONObject? = null): String = withContext(Dispatchers.IO) {
+    private fun coverOnThisPhone(url: String): String {
+        if (url.isBlank() || url == "null") return ""
+        val apiRoot = V2_BASE_URL.removeSuffix("/api/v2").removeSuffix("/")
+        val path = url.substringAfter("://").substringAfter("/", "")
+        return if (path.isBlank()) url else "$apiRoot/$path"
+    }
+
+    private fun bookMultipart(
+        fields: Map<String, String>,
+        authors: List<String>,
+        cover: ByteArray?,
+        coverName: String
+    ): Pair<String, ByteArray> {
+        val boundary = "Book${System.currentTimeMillis()}"
+        val out = java.io.ByteArrayOutputStream()
+        fun write(text: String) = out.write(text.toByteArray(Charsets.UTF_8))
+        fields.forEach { (key, value) ->
+            write("--$boundary\r\n")
+            write("Content-Disposition: form-data; name=\"$key\"\r\n\r\n")
+            write(value)
+            write("\r\n")
+        }
+        authors.filter { it.isNotBlank() }.forEach { name ->
+            write("--$boundary\r\n")
+            write("Content-Disposition: form-data; name=\"authors[]\"\r\n\r\n")
+            write(name)
+            write("\r\n")
+        }
+        if (cover != null) {
+            val safe = coverName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "cover.jpg" }
+            val mime = if (safe.endsWith(".png", true)) "image/png" else if (safe.endsWith(".webp", true)) "image/webp" else "image/jpeg"
+            write("--$boundary\r\n")
+            write("Content-Disposition: form-data; name=\"cover\"; filename=\"$safe\"\r\n")
+            write("Content-Type: $mime\r\n\r\n")
+            out.write(cover)
+            write("\r\n")
+        }
+        write("--$boundary--\r\n")
+        return "multipart/form-data; boundary=$boundary" to out.toByteArray()
+    }
+
+    private suspend fun makeJsonRequest(
+        method: String,
+        urlStr: String,
+        body: JSONObject? = null,
+        rawBody: ByteArray? = null,
+        contentType: String? = null
+    ): String = withContext(Dispatchers.IO) {
         /*if (!urlStr.startsWith("https://", ignoreCase = true)) {
             throw SecurityException("Insecure HTTP connections are strictly prohibited.")
         }*/
@@ -1805,12 +2083,15 @@ object ApiClient {
             conn.readTimeout = 10000
             conn.setRequestProperty("Accept", "application/json")
             applyAuthHeader(conn)
-            if (body != null) {
+            val payload = rawBody ?: body?.toString()?.toByteArray(Charsets.UTF_8)
+            if (payload != null) {
                 conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                val bytes = body.toString().toByteArray(Charsets.UTF_8)
-                conn.setFixedLengthStreamingMode(bytes.size)
-                conn.outputStream.use { it.write(bytes) }
+                conn.setRequestProperty(
+                    "Content-Type",
+                    contentType ?: "application/json; charset=UTF-8"
+                )
+                conn.setFixedLengthStreamingMode(payload.size)
+                conn.outputStream.use { it.write(payload) }
             }
             val responseCode = conn.responseCode
             val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
@@ -1824,17 +2105,27 @@ object ApiClient {
             } else {
                 val serverMsg = try {
                     val errorJson = JSONObject(response)
+                    val existingId = errorJson.optJSONObject("data")?.optInt("book_id") ?: 0
                     val errors = errorJson.optJSONObject("errors")
                     val firstError = errors?.keys()?.asSequence()?.firstOrNull()?.let { key ->
                         errors.optJSONArray(key)?.optString(0)
                     }
-                    firstError?.takeIf { it.isNotBlank() }
+                    val message = firstError?.takeIf { it.isNotBlank() }
                         ?: errorJson.optString("message").takeIf { it.isNotBlank() }
+                        ?: "Unable to complete request. Please try again later."
+                    if (existingId > 0) {
+                        throw ExistingBookException(message, existingId)
+                    }
+                    message
+                } catch (existing: ExistingBookException) {
+                    throw existing
                 } catch (ignored: Exception) {
                     null
                 }
                 throw Exception(serverMsg ?: "Unable to complete request. Please try again later.")
             }
+        } catch (e: ExistingBookException) {
+            throw e
         } catch (e: Exception) {
             if (e is SecurityException) throw e
             val friendly = e.message?.takeIf { it.isNotBlank() } ?: "Unable to communicate with the server. Please try again."
@@ -1842,3 +2133,5 @@ object ApiClient {
         }
     }
 }
+
+class ExistingBookException(message: String, val bookId: Int) : Exception(message)

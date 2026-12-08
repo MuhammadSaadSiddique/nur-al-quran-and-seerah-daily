@@ -130,7 +130,7 @@ class KidsGameController extends Controller
     public function storePlayer(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:40', 'regex:/^[\p{L}\p{M}][\p{L}\p{M}\s.\'-]{1,39}$/u'],
+            'name' => ['required', 'string', 'min:2', 'max:40', 'regex:/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s.\'-]{1,39}$/u'],
             'age' => ['required', 'integer', 'between:4,16'],
             'class_name' => ['nullable', 'string', 'max:24'],
             'token' => ['nullable', 'string', 'size:48'],

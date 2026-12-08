@@ -1,28 +1,28 @@
 <?php
 
+use App\Http\Controllers\AccountDeletionController;
+use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
+use App\Http\Controllers\Admin\QuestionController as AdminQuestionController;
+use App\Http\Controllers\Admin\QuranicLensApprovalController;
+use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialController;
+use App\Http\Controllers\Admin\ThemeController as AdminThemeController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DonationController;
+use App\Http\Controllers\DuaController;
+use App\Http\Controllers\EngagementController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InsightController;
+use App\Http\Controllers\KidsFajrController;
+use App\Http\Controllers\KidsGameController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuestionShowcaseController;
 use App\Http\Controllers\QuizController;
-use App\Http\Controllers\Admin\QuestionController as AdminQuestionController;
-use App\Http\Controllers\Admin\UserController as AdminUserController;
-use App\Http\Controllers\Admin\ThemeController as AdminThemeController;
-use App\Http\Controllers\Admin\TestimonialController as AdminTestimonialController;
-use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
-use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\QuranicLensController;
-use App\Http\Controllers\Admin\QuranicLensApprovalController;
-use App\Http\Controllers\AccountDeletionController;
-use App\Http\Controllers\DuaController;
 use App\Http\Controllers\ReadingController;
-use App\Http\Controllers\DonationController;
-use App\Http\Controllers\EngagementController;
-use App\Http\Controllers\KidsGameController;
-use App\Http\Controllers\KidsFajrController;
+use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 
 // Android App Links verification. A static copy also lives in public/.well-known/.
@@ -79,6 +79,7 @@ Route::get('/quiz-learning', function () {
     $testimonials = \App\Models\Testimonial::where('is_active', true)->latest()->get();
     $quranThemes = \App\Models\Theme::where('is_active', true)->where('type', 'PARA')->has('questions', '>=', 5)->orderBy('name')->get();
     $seerahThemes = \App\Models\Theme::where('is_active', true)->where('type', 'SEERAH')->has('questions', '>=', 5)->orderBy('name')->get();
+
     return view('welcome', compact('testimonials', 'quranThemes', 'seerahThemes'));
 })->name('quiz.learning');
 
@@ -156,7 +157,7 @@ Route::post('/researchers/{user}/update-expert', [\App\Http\Controllers\Research
 
 // Quranic Lens public routes
 Route::prefix('lens')->name('lens.')->group(function () {
-    Route::get('/', function(\Illuminate\Http\Request $request) {
+    Route::get('/', function (\Illuminate\Http\Request $request) {
         return redirect()->route('welcome', $request->query());
     })->name('index');
     Route::get('/{chapter}', [QuranicLensController::class, 'surah'])->name('surah');
@@ -166,10 +167,13 @@ Route::prefix('lens')->name('lens.')->group(function () {
 // Insights (Publicly accessible; tracks progress when authenticated)
 Route::get('/seerah', [InsightController::class, 'seerah'])->name('seerah');
 Route::get('/quran-history', [InsightController::class, 'quranHistory'])->name('quran.history');
-//Route::get('/daily-dua', [InsightController::class, 'dailyDua'])->name('daily.dua');
+// Route::get('/daily-dua', [InsightController::class, 'dailyDua'])->name('daily.dua');
 Route::post('/insight/answer', [InsightController::class, 'submitInsightAnswer'])->name('insight.answer')->middleware(['auth', 'throttle:60,1']);
 
 Route::post('/circles/child-login', [\App\Http\Controllers\CircleController::class, 'childLogin'])->name('circles.child-login')->middleware('throttle:10,1');
+
+Route::get('/books', [\App\Http\Controllers\BookController::class, 'index'])->name('books.index');
+Route::get('/books/{book}', [\App\Http\Controllers\BookController::class, 'show'])->name('books.show');
 
 // Authenticated routes
 Route::middleware('auth')->group(function () {
@@ -198,6 +202,20 @@ Route::middleware('auth')->group(function () {
     Route::post('/testimonials/submit', [ProfileController::class, 'submitTestimonial'])->name('testimonials.submit')->middleware('adult');
     Route::post('/streak/check-in', [\App\Http\Controllers\StreakController::class, 'checkIn'])->name('streak.check-in');
     Route::get('/streak/status', [\App\Http\Controllers\StreakController::class, 'status'])->name('streak.status');
+
+    Route::post('/books', [\App\Http\Controllers\BookController::class, 'store'])->middleware('throttle:10,1')->name('books.store');
+    Route::get('/books/{book}/read', [\App\Http\Controllers\BookController::class, 'read'])->name('books.read');
+    Route::get('/books/{book}/file', [\App\Http\Controllers\BookController::class, 'file'])->name('books.file');
+    Route::post('/books/{book}/join', [\App\Http\Controllers\BookController::class, 'join'])->name('books.join');
+    Route::post('/books/{book}/goal', [\App\Http\Controllers\BookController::class, 'goal'])->name('books.goal');
+    Route::post('/books/{book}/already-read', [\App\Http\Controllers\BookController::class, 'alreadyRead'])->name('books.already-read');
+    Route::post('/books/{book}/leave', [\App\Http\Controllers\BookController::class, 'leave'])->name('books.leave');
+    Route::post('/books/{book}/progress', [\App\Http\Controllers\BookController::class, 'progress'])->name('books.progress');
+    Route::post('/books/{book}/bookmarks', [\App\Http\Controllers\BookController::class, 'bookmark'])->name('books.bookmark');
+    Route::post('/books/{book}/review', [\App\Http\Controllers\BookController::class, 'review'])->name('books.review');
+    Route::post('/books/{book}/notes', [\App\Http\Controllers\BookController::class, 'storeNote'])->middleware('throttle:20,1')->name('books.notes.store');
+    Route::post('/books/{book}/notes/{note}/report', [\App\Http\Controllers\BookController::class, 'reportNote'])->middleware('throttle:20,1')->name('books.notes.report');
+    Route::post('/books/{book}/report-url', [\App\Http\Controllers\BookController::class, 'reportUrl'])->middleware('throttle:10,1')->name('books.report-url');
 
     Route::get('/circles', [\App\Http\Controllers\CircleController::class, 'index'])->name('circles.index');
     Route::post('/circles', [\App\Http\Controllers\CircleController::class, 'store'])->name('circles.store')->middleware('adult');
@@ -237,6 +255,15 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/fajr', [KidsFajrController::class, 'adminIndex'])->name('fajr.index');
         Route::post('/fajr/{post}/review', [KidsFajrController::class, 'review'])->name('fajr.review');
+
+        Route::get('/books', [\App\Http\Controllers\Admin\BookAdminController::class, 'index'])->name('books.index');
+        Route::get('/books/create', [\App\Http\Controllers\Admin\BookAdminController::class, 'create'])->name('books.create');
+        Route::post('/books', [\App\Http\Controllers\Admin\BookAdminController::class, 'store'])->name('books.store');
+        Route::get('/books/{book}/edit', [\App\Http\Controllers\Admin\BookAdminController::class, 'edit'])->name('books.edit');
+        Route::put('/books/{book}', [\App\Http\Controllers\Admin\BookAdminController::class, 'update'])->name('books.update');
+        Route::post('/book-reports/{report}/accept', [\App\Http\Controllers\Admin\BookAdminController::class, 'acceptReport'])->name('books.reports.accept');
+        Route::post('/book-reports/{report}/dismiss', [\App\Http\Controllers\Admin\BookAdminController::class, 'dismissReport'])->name('books.reports.dismiss');
+        Route::post('/book-notes/{note}/hide', [\App\Http\Controllers\Admin\BookAdminController::class, 'hideNote'])->name('books.notes.hide');
 
         Route::get('/circle-limits', [\App\Http\Controllers\Admin\CircleLimitController::class, 'edit'])->name('circle-limits.edit');
         Route::put('/circle-limits', [\App\Http\Controllers\Admin\CircleLimitController::class, 'update'])->name('circle-limits.update');

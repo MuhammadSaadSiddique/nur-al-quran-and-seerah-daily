@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asloobulhayat.eternalecho.data.ApiClient
+import com.asloobulhayat.eternalecho.data.CompletedBook
 import com.asloobulhayat.eternalecho.data.StreakData
 import com.asloobulhayat.eternalecho.data.UserProfileStats
 import com.asloobulhayat.eternalecho.theme.ThemeManager
@@ -52,6 +53,7 @@ fun ProfileDrawerContent(
     onSendFeedbackClick: () -> Unit = {},
     onSupportProjectClick: () -> Unit = {},
     onStreakUpdated: (StreakData) -> Unit = {},
+    onOpenBooks: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -62,6 +64,7 @@ fun ProfileDrawerContent(
     var isLoadingStats by remember { mutableStateOf(false) }
     var statsError by remember { mutableStateOf<String?>(null) }
     var isCheckingIn by remember { mutableStateOf(false) }
+    var finishedBooks by remember { mutableStateOf<List<CompletedBook>>(emptyList()) }
 
     fun refreshStats() {
         if (!isLoggedIn || userId <= 0) return
@@ -82,6 +85,7 @@ fun ProfileDrawerContent(
     LaunchedEffect(userId, isLoggedIn) {
         if (isLoggedIn && userId > 0) {
             refreshStats()
+            finishedBooks = runCatching { ApiClient.fetchCompletedBooks() }.getOrDefault(emptyList())
         }
     }
 
@@ -470,6 +474,36 @@ fun ProfileDrawerContent(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Books finished",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                if (finishedBooks.isEmpty()) {
+                    Text(
+                        text = "Finished books appear here after a review.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    finishedBooks.forEach { book ->
+                        Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                            Text(book.title, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (book.completionSource == "already_read") "Already read" else "Finished in the circle",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            if (book.review.isNotBlank()) {
+                                Text(book.review, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = onOpenBooks) { Text("Open books") }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Score Breakdown & Accuracy Card

@@ -13,3 +13,6 @@ Schedule::command('send:weekly-research-promo')->weekly();
 
 // Delete website visits older than visitors.retention_days.
 Schedule::command('model:prune', ['--model' => [\App\Models\Visit::class]])->daily();
+
+// Keep the Cloudflare edge list current so spoofed CF-Connecting-IP headers stay ignored.
+Schedule::call(fn () => \App\Support\CloudflareIps::refresh())->daily();

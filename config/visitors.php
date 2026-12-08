@@ -37,10 +37,12 @@ return [
     | Location lookup
     |--------------------------------------------------------------------------
     |
-    | Country/city come from CDN headers when the site sits behind Cloudflare
-    | or CloudFront. Otherwise the visitor's IP is looked up once per visit
-    | (cached for a week) with the driver below: "ipinfo" (ipinfo.io; add a
-    | free token for higher limits), "ipapi" (ipapi.co) or "none".
+    | Country/city come from Cloudflare headers when the connection is from a
+    | Cloudflare edge (or from CloudFront / Vercel headers). Otherwise the
+    | visitor's IP is looked up once per visit (cached for a week) with the
+    | driver below: "ipinfo" (ipinfo.io; add a free token for higher limits),
+    | "ipapi" (ipapi.co) or "none". Lookups that resolve to a cloud or hosting
+    | network are not stored as visits.
     |
     */
 

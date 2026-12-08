@@ -122,6 +122,8 @@
         </div>
     </div>
 
+    @include('partials.support-community')
+
     {{-- Featured Dua Spotlight (if available) --}}
     @if($featuredDua && !request()->has('search') && !request()->has('category'))
     <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 rounded-3xl p-6 md:p-8 border border-emerald-500/20 shadow-lg relative overflow-hidden">

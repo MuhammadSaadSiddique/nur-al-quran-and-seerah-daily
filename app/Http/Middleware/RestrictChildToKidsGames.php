@@ -37,7 +37,7 @@ class RestrictChildToKidsGames
 
     private function allowed(string $name, \App\Models\User $user): bool
     {
-        if (str_starts_with($name, 'quiz.') || str_starts_with($name, 'reading.')) {
+        if (str_starts_with($name, 'quiz.') || str_starts_with($name, 'reading.') || str_starts_with($name, 'books.')) {
             return true;
         }
 

@@ -197,6 +197,8 @@
         @endforeach
     </div>
 
+    @include('partials.support-community')
+
     {{-- Bottom Completion & Next Surah Card --}}
     <div class="bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 rounded-[2.5rem] p-8 md:p-10 border border-emerald-500/20 shadow-2xl text-white text-center space-y-6">
         <span class="text-4xl block">📖</span>

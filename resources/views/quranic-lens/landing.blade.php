@@ -8,37 +8,20 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Eternal Echo | Quranic Research, Seerah & Reflection</title>
-
-    <meta name="description"
-        content="Explore analytical connections between the Quran and science, prophetic Hadith, Seerah chronology, authentic duas, and para quizzes. Eternal Echo by Asloob ul Hayat, free on Google Play and the web.">
-    <meta name="keywords"
-        content="Quran quiz, Seerah, Eternal Echo, Asloob ul Hayat, Quran research, Islamic games, games for kids, kids games, duas, hadith, Islamic learning app">
-    <meta name="author" content="The Eternal Echo Research Team">
-    <meta name="robots" content="index, follow">
-    <link rel="canonical" href="{{ route('lens.landing') }}">
+    @include('partials.seo', [
+        'seoTitle' => 'The Eternal Echo — Quran, Seerah & Islamic Reflection',
+        'seoDescription' => 'Explore the Quran and Seerah: science and Hadith connections, authentic duas, para quizzes, kids games, and book circles. Free from Asloob ul Hayat.',
+        'seoCanonical' => route('lens.landing'),
+    ])
     <link rel="icon" href="{{ asset('eternal.png') }}" type="image/png">
-
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ route('lens.landing') }}">
-    <meta property="og:title" content="Eternal Echo | Quran, Seerah & Islamic Reflection Companion">
-    <meta property="og:description"
-        content="Deepen Quranic memory and Seerah reflection. Quizzes across 30 paras, chronological Seerah, duas, and Quranic Lens research. By Asloob ul Hayat.">
-    <meta property="og:image" content="{{ asset('eternal.png') }}">
-    <meta property="og:site_name" content="The Eternal Echo">
-
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Eternal Echo | Quran, Seerah & Islamic Reflection Companion">
-    <meta name="twitter:description"
-        content="Para quizzes, Seerah timelines, duas, and Quranic Lens research. Free on Google Play and the web.">
-    <meta name="twitter:image" content="{{ asset('eternal.png') }}">
 
     <script type="application/ld+json">
     {
         "@@context": "https://schema.org",
         "@@type": "WebPage",
-        "name": "Eternal Echo | Quran, Seerah & Islamic Reflection Companion",
-        "description": "Quran quizzes, Seerah timelines, authentic duas, and scholarly connection mapping.",
+        "name": "The Eternal Echo — Quran, Seerah & Islamic Reflection",
+        "description": @json(config('seo.description')),
+        "image": "{{ asset(config('seo.image')) }}",
         "url": "{{ route('lens.landing') }}",
         "publisher": {
             "@@type": "Organization",
@@ -165,37 +148,11 @@
                 </div>
             </a>
 
-            <nav class="hidden lg:flex items-center gap-5 text-sm font-medium text-slate-300">
-                <a href="#features" class="hover:text-gold-400 transition-colors">Features</a>
-                <a href="{{ route('welcome') }}" class="hover:text-gold-400 transition-colors">Quran</a>
-                <a href="{{ route('prayer') }}" class="hover:text-gold-400 transition-colors">Prayer</a>
-                <a href="{{ route('scholars.index') }}" class="hover:text-gold-400 transition-colors">Scholars</a>
-                <a href="{{ route('duas.index') }}" class="hover:text-gold-400 transition-colors">Duas</a>
-                <a href="{{ route('quiz.learning') }}" class="hover:text-gold-400 transition-colors">Quizzes</a>
-                <a href="{{ route('kids.index') }}" class="hover:text-gold-400 transition-colors">Kids games</a>
-                <a href="{{ route('kids.fajr.wall') }}" class="hover:text-gold-400 transition-colors">Kids of Fajr</a>
-                <a href="#links" class="hover:text-gold-400 transition-colors">Get the App</a>
-            </nav>
+            @include('partials.site-nav-data')
+            @include('partials.site-nav-bar', ['tone' => 'marketing'])
 
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                <div class="relative lg:hidden" x-data="{ open: false }">
-                    <button type="button" @click="open = !open" class="p-2 text-slate-300 hover:text-gold-400" aria-label="Open menu">
-                        <i data-lucide="menu" class="w-5 h-5"></i>
-                    </button>
-                    <div x-show="open" @click.outside="open = false" x-cloak
-                        class="absolute right-0 mt-2 w-48 rounded-2xl border border-gold-500/20 bg-emerald-950 py-2 shadow-2xl">
-                        <a href="#features" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Features</a>
-                        <a href="{{ route('welcome') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Quran</a>
-                        <a href="{{ route('prayer') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Prayer</a>
-                        <a href="{{ route('scholars.index') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Scholars</a>
-                        <a href="{{ route('duas.index') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Duas</a>
-                        <a href="{{ route('quiz.learning') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Quizzes</a>
-                        <a href="{{ route('kids.index') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Kids games</a>
-                        <a href="{{ route('kids.fajr.wall') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Kids of Fajr</a>
-                        <a href="{{ route('seerah') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Seerah</a>
-                        <a href="{{ route('donate') }}" class="block px-4 py-2.5 text-sm text-gold-300 hover:bg-white/5">Support Us</a>
-                    </div>
-                </div>
+                @include('partials.site-nav-mobile')
 
                 @auth
                     <a href="{{ route('profile') }}" class="hidden sm:inline text-sm font-medium text-slate-300 hover:text-gold-400">Profile</a>

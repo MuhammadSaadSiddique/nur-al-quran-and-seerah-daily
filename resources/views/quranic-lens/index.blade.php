@@ -56,6 +56,8 @@
             </div>
         </div>
 
+        @include('partials.support-community')
+
         {{-- Connection Statistics Cards --}}
         <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
             <div

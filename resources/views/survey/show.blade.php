@@ -5,17 +5,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#061712">
-    <title>Help Shape Eternal Echo | 2-Minute Survey</title>
-    <meta name="description" content="Tell us what you need from Eternal Echo, discover features you may have missed, and vote on what we build next. Takes about 2 minutes.">
-    <meta name="robots" content="index, follow">
+    @include('partials.seo', [
+        'seoTitle' => 'Help Shape Eternal Echo | 2-Minute Survey',
+        'seoDescription' => 'Tell us what you need from Eternal Echo, discover features you may have missed, and vote on what we build next. Takes about 2 minutes.',
+        'seoCanonical' => route('survey.show'),
+    ])
     <link rel="icon" href="{{ asset('eternal.png') }}" type="image/png">
-
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ route('survey.show') }}">
-    <meta property="og:title" content="Help shape Eternal Echo: a 2-minute survey">
-    <meta property="og:description" content="Vote on what we build next and discover what's already inside.">
-    <meta property="og:image" content="{{ asset('eternal.png') }}">
 
     {{-- Android: open the in-app survey when Eternal Echo is installed. A missing app falls back to this page with ?web=1, so the survey stays in the browser and does not loop. The custom scheme is intentional: an https App Link for /survey bounces back into older builds that do not route it. --}}
     <script>

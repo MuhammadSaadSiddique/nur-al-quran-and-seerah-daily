@@ -444,3 +444,67 @@ data class ChildSession(
     val name: String,
     val age: Int = 0
 )
+
+data class CatalogBook(
+    val id: Int,
+    val title: String,
+    val author: String,
+    val authors: List<String> = emptyList(),
+    val coverUrl: String = "",
+    val description: String,
+    val totalPages: Int,
+    val openOutside: Boolean,
+    val reading: Int,
+    val finished: Int
+)
+
+data class BookMemberRow(
+    val userId: Int,
+    val name: String,
+    val isChild: Boolean,
+    val status: String,
+    val completionSource: String,
+    val currentPage: Int,
+    val furthestPage: Int,
+    val totalPages: Int,
+    val percent: Int,
+    val pagesPerDay: Int?,
+    val pagesToday: Int,
+    val daysGoalMet: Int
+)
+
+data class BookCircle(
+    val id: Int,
+    val title: String,
+    val author: String,
+    val description: String,
+    val totalPages: Int,
+    val sourceUrl: String,
+    val openOutside: Boolean,
+    val reading: Int,
+    val awaitingReview: Int,
+    val finished: Int,
+    val joined: Int,
+    val membership: BookMemberRow?,
+    val board: List<BookMemberRow>
+)
+
+data class CompletedBook(
+    val bookId: Int,
+    val title: String,
+    val author: String,
+    val completedAt: String,
+    val completionSource: String,
+    val rating: Int,
+    val review: String
+)
+
+data class BookNoteItem(
+    val id: Int,
+    val page: Int,
+    val word: String,
+    val body: String,
+    val kind: String,
+    val name: String,
+    val replies: List<BookNoteItem>
+)

@@ -85,6 +85,7 @@
             <span class="inline-flex items-center justify-center px-2 py-0.5 text-[11px] font-black leading-none text-amber-900 bg-amber-200 rounded-full">{{ $pendingFajrBadge }} waiting</span>
         @endif
     </a>
+    <a href="{{ route('admin.books.index') }}" class="py-3 px-4 border-b-2 font-semibold text-sm {{ request()->routeIs('admin.books.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">Books</a>
     <a href="{{ route('admin.circle-limits.edit') }}" class="py-3 px-4 border-b-2 font-semibold text-sm {{ request()->routeIs('admin.circle-limits.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">Circle limits</a>
     <a href="{{ route('admin.mosques.index') }}" class="py-3 px-4 border-b-2 font-semibold text-sm inline-flex items-center space-x-1.5 {{ request()->routeIs('admin.mosques.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
         <span>🕌 Mosques</span>

@@ -28,6 +28,8 @@ import com.asloobulhayat.eternalecho.ui.kids.KidsLeaderboardScreen
 import com.asloobulhayat.eternalecho.ui.kids.KidsLock
 import com.asloobulhayat.eternalecho.ui.kids.KidsPlayScreen
 import com.asloobulhayat.eternalecho.ui.kids.KidsShelfScreen
+import com.asloobulhayat.eternalecho.ui.books.BookPdfReaderScreen
+import com.asloobulhayat.eternalecho.ui.books.BooksScreen
 import com.asloobulhayat.eternalecho.ui.search.WordSearchScreen
 
 import androidx.compose.runtime.LaunchedEffect
@@ -352,6 +354,20 @@ fun MainNavigation(
             modifier = Modifier.safeDrawingPadding()
           )
         }
+        entry<BooksRoute> {
+          BooksScreen(
+            onBack = { backStack.removeLastOrNull() },
+            onRead = { bookId -> backStack.add(BookPdfReaderRoute(bookId)) },
+            modifier = Modifier.safeDrawingPadding()
+          )
+        }
+        entry<BookPdfReaderRoute> { key ->
+          BookPdfReaderScreen(
+            bookId = key.bookId,
+            onBack = { backStack.removeLastOrNull() },
+            modifier = Modifier.safeDrawingPadding()
+          )
+        }
         entry<WordSearchRoute> { key ->
           WordSearchScreen(
             initialQuery = key.query,
@@ -383,6 +399,6 @@ private fun androidx.navigation3.runtime.NavKey?.allowedDuringKids(): Boolean {
   return this is KidsRoute || this is KidsPlayRoute || this is KidsLeaderboardRoute
     || this is KidsFajrRoute
     || this is SalahRoute || this is ThemeQuizSelection || this is PlayThemeQuiz
-    || this is SurahNavKey || this is QuranReadRoute
+    || this is SurahNavKey || this is QuranReadRoute || this is BooksRoute || this is BookPdfReaderRoute
 }
 

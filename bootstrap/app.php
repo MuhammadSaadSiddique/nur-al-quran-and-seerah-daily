@@ -17,8 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/*',
         ]);
         // Website visitor analytics (Admin → Visitors).
+        // After Laravel's TrustProxies, so a Cloudflare edge replaces forwarded headers.
+        $middleware->append(\App\Http\Middleware\TrustCloudflare::class);
         $middleware->web(append: [
             \App\Http\Middleware\TrackVisits::class,
+            \App\Http\Middleware\CloudflareCacheHeaders::class,
             \App\Http\Middleware\RestrictChildToKidsGames::class,
         ]);
         $middleware->alias([

@@ -7,6 +7,7 @@ use App\Models\Visit;
 use App\Services\VisitTracker;
 use App\Support\TrafficSource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -16,16 +17,26 @@ class VisitorAnalyticsTest extends TestCase
     use RefreshDatabase;
 
     private const CHROME_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+
     private const PUBLIC_IP = '39.40.1.2';
 
     private int $geoStatus = 200;
 
+    /** @var array<string, mixed> */
+    private array $geoBody = [
+        'ip' => self::PUBLIC_IP,
+        'city' => 'Karachi',
+        'region' => 'Sindh',
+        'country' => 'PK',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
+        Cache::flush();
         config(['visitors.enabled' => true, 'visitors.geo.driver' => 'ipinfo']);
         Http::fake(fn () => $this->geoStatus === 200
-            ? Http::response(['ip' => self::PUBLIC_IP, 'city' => 'Karachi', 'region' => 'Sindh', 'country' => 'PK'])
+            ? Http::response($this->geoBody)
             : Http::response(['error' => 'rate limited'], $this->geoStatus));
     }
 
@@ -56,7 +67,7 @@ class VisitorAnalyticsTest extends TestCase
         $this->assertTrue($visit->is_new_visitor);
         $this->assertSame(1, $visit->pageviews);
 
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'ipinfo.io/' . self::PUBLIC_IP));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'ipinfo.io/'.self::PUBLIC_IP));
     }
 
     public function test_internal_navigation_continues_the_same_visit(): void
@@ -112,12 +123,78 @@ class VisitorAnalyticsTest extends TestCase
 
     public function test_cloudflare_location_headers_are_used_without_a_lookup(): void
     {
-        $this->visit('/privacy-policy', ['CF-IPCountry' => 'AE', 'CF-IPCity' => 'Dubai', 'CF-Region' => 'Dubai'])->assertOk();
+        config(['cloudflare.extra_proxies' => ['203.0.113.50']]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.50'])
+            ->withHeaders([
+                'User-Agent' => self::CHROME_ANDROID,
+                'CF-Connecting-IP' => self::PUBLIC_IP,
+                'CF-IPCountry' => 'AE',
+                'CF-IPCity' => 'Dubai',
+                'CF-Region' => 'Dubai',
+            ])
+            ->get('/privacy-policy')
+            ->assertOk();
 
         $visit = Visit::sole();
         $this->assertSame('AE', $visit->country_code);
         $this->assertSame('Dubai', $visit->city);
         Http::assertNothingSent();
+    }
+
+    public function test_spoofed_cloudflare_headers_from_a_non_edge_are_ignored(): void
+    {
+        $this->visit('/privacy-policy', [
+            'CF-Connecting-IP' => '8.8.8.8',
+            'CF-IPCountry' => 'US',
+            'CF-IPCity' => 'Ashburn',
+            'CF-Region' => 'Virginia',
+            'CF-Bot-Score' => '1',
+        ])->assertOk();
+
+        $visit = Visit::sole();
+        $this->assertSame('PK', $visit->country_code);
+        $this->assertSame('Karachi', $visit->city);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'ipinfo.io/'.self::PUBLIC_IP));
+    }
+
+    public function test_cloudflare_bot_score_from_an_edge_is_not_counted(): void
+    {
+        config(['cloudflare.extra_proxies' => ['203.0.113.50']]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.50'])
+            ->withHeaders([
+                'User-Agent' => self::CHROME_ANDROID,
+                'CF-Connecting-IP' => self::PUBLIC_IP,
+                'CF-Bot-Score' => '5',
+            ])
+            ->get('/privacy-policy')
+            ->assertOk();
+
+        $this->assertSame(0, Visit::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_hosting_network_is_not_counted_unless_the_visitor_is_signed_in(): void
+    {
+        $this->geoBody = [
+            'ip' => self::PUBLIC_IP,
+            'hostname' => 'ec2-54-1-2-3.compute-1.amazonaws.com',
+            'city' => 'Ashburn',
+            'region' => 'Virginia',
+            'country' => 'US',
+            'org' => 'AS14618 Amazon.com, Inc.',
+        ];
+
+        $this->visit('/privacy-policy')->assertOk();
+        $this->assertSame(0, Visit::count());
+
+        $user = User::factory()->create();
+        $this->actingAs($user)->visit('/terms')->assertOk();
+
+        $visit = Visit::sole();
+        $this->assertSame($user->id, $visit->user_id);
+        $this->assertSame('Ashburn', $visit->city);
     }
 
     public function test_failed_lookup_still_records_the_visit(): void

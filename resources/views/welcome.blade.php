@@ -7,29 +7,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>The Eternal Echo — Quran & Seerah Quizzes</title>
-    <meta name="description"
-        content="Embark on an interactive journey through the 30 Paras of the Quran and the beautiful Seerah of Prophet Muhammad ﷺ. Personalized quizzes, knowledge tracking, and spiritual growth.">
-    <meta name="keywords"
-        content="Quran quiz, Islamic learning, Seerah, Prophet Muhammad, Islamic knowledge, Quran paras, Islamic quiz app, learn Quran online">
-    <meta name="author" content="The Eternal Echo">
-    <meta name="robots" content="index, follow">
-    <link rel="canonical" href="{{ route('quiz.learning') }}">
+    @include('partials.seo', [
+        'seoTitle' => 'The Eternal Echo — Quran & Seerah Quizzes',
+        'seoDescription' => 'Interactive quizzes through the 30 paras of the Quran and the Seerah of Prophet Muhammad ﷺ. Free, from Asloob ul Hayat.',
+        'seoCanonical' => route('quiz.learning'),
+    ])
     <link rel="icon" href="{{ asset('eternal.png') }}" type="image/png">
-
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ route('quiz.learning') }}">
-    <meta property="og:title" content="The Eternal Echo — Quran & Seerah Quizzes">
-    <meta property="og:description"
-        content="Interactive Quran para quizzes and Seerah knowledge challenges. Free, from Asloob ul Hayat.">
-    <meta property="og:image" content="{{ asset('eternal.png') }}">
-    <meta property="og:site_name" content="The Eternal Echo">
-
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="The Eternal Echo — Quran & Seerah Quizzes">
-    <meta name="twitter:description"
-        content="Interactive Quran para quizzes and Seerah knowledge challenges.">
-    <meta name="twitter:image" content="{{ asset('eternal.png') }}">
 
     <script type="application/ld+json">
     {
@@ -129,27 +112,11 @@
                 </div>
             </a>
 
-            <nav class="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-300">
-                <a href="{{ route('lens.landing') }}" class="hover:text-gold-400 transition-colors">Home</a>
-                <a href="#themes" class="text-gold-400">Quizzes</a>
-                <a href="{{ route('welcome') }}" class="hover:text-gold-400 transition-colors">Quran</a>
-                <a href="{{ route('duas.index') }}" class="hover:text-gold-400 transition-colors">Duas</a>
-                <a href="{{ route('seerah') }}" class="hover:text-gold-400 transition-colors">Seerah</a>
-            </nav>
+            @include('partials.site-nav-data')
+            @include('partials.site-nav-bar', ['tone' => 'marketing'])
 
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                <div class="relative lg:hidden" x-data="{ open: false }">
-                    <button type="button" @click="open = !open" class="px-3 py-2 text-sm font-medium text-slate-200 hover:text-gold-400" aria-label="Open menu">Menu</button>
-                    <div x-show="open" @click.outside="open = false" x-cloak
-                        class="absolute right-0 mt-2 w-48 rounded-2xl border border-gold-500/20 bg-emerald-950 py-2 shadow-2xl">
-                        <a href="{{ route('lens.landing') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Home</a>
-                        <a href="#themes" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Quizzes</a>
-                        <a href="{{ route('welcome') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Quran</a>
-                        <a href="{{ route('duas.index') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Duas</a>
-                        <a href="{{ route('seerah') }}" class="block px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">Seerah</a>
-                        <a href="{{ route('donate') }}" class="block px-4 py-2.5 text-sm text-gold-300 hover:bg-white/5">Support Us</a>
-                    </div>
-                </div>
+                @include('partials.site-nav-mobile')
                 @auth
                     <a href="{{ route('profile') }}" class="hidden sm:inline text-sm font-medium text-slate-300 hover:text-gold-400">Profile</a>
                 @else

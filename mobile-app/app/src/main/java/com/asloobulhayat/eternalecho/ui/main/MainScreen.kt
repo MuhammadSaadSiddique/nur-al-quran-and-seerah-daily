@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import com.asloobulhayat.eternalecho.AuthRoute
+import com.asloobulhayat.eternalecho.BookPdfReaderRoute
 import com.asloobulhayat.eternalecho.DuaDetailRoute
 import com.asloobulhayat.eternalecho.DuasRoute
 import com.asloobulhayat.eternalecho.InsightQuizRoute
@@ -63,6 +66,7 @@ import com.asloobulhayat.eternalecho.security.SecurePreferences
 import com.asloobulhayat.eternalecho.theme.ThemeManager
 import com.asloobulhayat.eternalecho.theme.ThemeSettingDialog
 import com.asloobulhayat.eternalecho.ui.adaptive.*
+import com.asloobulhayat.eternalecho.ui.books.BooksScreen
 import com.asloobulhayat.eternalecho.ui.duas.DuasContent
 import com.asloobulhayat.eternalecho.ui.home.HomeScreen
 import com.asloobulhayat.eternalecho.ui.notifications.NotificationsBottomSheet
@@ -872,6 +876,11 @@ fun MainScreen(
                 },
                 onStreakUpdated = { updatedStreak ->
                     DailyEngagementStore.setStreak(updatedStreak)
+                },
+                onOpenBooks = {
+                    scope.launch { drawerState.close() }
+                    selectedTab = 6
+                    onTabSelected(6)
                 }
             )
         }
@@ -886,15 +895,26 @@ fun MainScreen(
             topBar = {
                 @OptIn(ExperimentalMaterial3Api::class)
                 TopAppBar(
-                    title = { Text("Eternal Echo", fontWeight = FontWeight.Bold) },
+                    title = {
+                        Text(
+                            "Eternal Echo",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(Icons.Default.Menu, contentDescription = "Profile & Side Menu")
                         }
                     },
                     actions = {
-                        IconButton(onClick = { onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute()) }) {
-                            Icon(Icons.Default.Search, contentDescription = "Word Search")
+                        val wideBar = adaptiveInfo.screenWidthDp >= 480.dp
+                        var barMenuOpen by remember { mutableStateOf(false) }
+                        if (wideBar) {
+                            IconButton(onClick = { onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute()) }) {
+                                Icon(Icons.Default.Search, contentDescription = "Word Search")
+                            }
                         }
                         IconButton(onClick = { showNotificationsSheet = true }) {
                             BadgedBox(
@@ -912,26 +932,63 @@ fun MainScreen(
                                 Icon(Icons.Default.Notifications, contentDescription = "Announcements")
                             }
                         }
-                        IconButton(onClick = { onItemClick(OnboardingRoute) }) {
-                            Icon(Icons.Default.Info, contentDescription = "App Guide")
-                        }
-                        if (isLoggedIn) {
-                            IconButton(
-                                onClick = { scope.launch { drawerState.open() } },
-                                modifier = Modifier.padding(end = 8.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Person,
-                                    contentDescription = "User Profile & Stats",
-                                    modifier = Modifier.padding(end = 4.dp)
-                                )
+                        if (wideBar) {
+                            IconButton(onClick = { onItemClick(OnboardingRoute) }) {
+                                Icon(Icons.Default.Info, contentDescription = "App Guide")
+                            }
+                            if (isLoggedIn) {
+                                IconButton(
+                                    onClick = { scope.launch { drawerState.open() } },
+                                    modifier = Modifier.padding(end = 8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Person,
+                                        contentDescription = "User Profile & Stats"
+                                    )
+                                }
+                            } else {
+                                Button(
+                                    onClick = { onItemClick(AuthRoute) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.padding(end = 8.dp)
+                                ) {
+                                    Text("Sign In", fontSize = 12.sp)
+                                }
                             }
                         } else {
-                            Button(
-                                onClick = { onItemClick(AuthRoute) },
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text("Sign In", fontSize = 12.sp)
+                            Box {
+                                IconButton(onClick = { barMenuOpen = true }) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                                }
+                                DropdownMenu(
+                                    expanded = barMenuOpen,
+                                    onDismissRequest = { barMenuOpen = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Word search") },
+                                        onClick = {
+                                            barMenuOpen = false
+                                            onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute())
+                                        },
+                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("App guide") },
+                                        onClick = {
+                                            barMenuOpen = false
+                                            onItemClick(OnboardingRoute)
+                                        },
+                                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (isLoggedIn) "Profile" else "Sign in") },
+                                        onClick = {
+                                            barMenuOpen = false
+                                            if (isLoggedIn) scope.launch { drawerState.open() } else onItemClick(AuthRoute)
+                                        },
+                                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) }
+                                    )
+                                }
                             }
                         }
                     },
@@ -1051,6 +1108,10 @@ fun MainScreen(
                         onItemClick(SurahNavKey(lastRead?.surahNumber ?: 1, lastRead?.verseNumber))
                     },
                     onWordSearch = { query -> onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute(query)) },
+                    onBooksClick = {
+                        selectedTab = 6
+                        onTabSelected(6)
+                    },
                     onThemeSettingsClick = { showThemeSettingsDialog = true },
                     onSubmitFeedback = { rating, category, message ->
                         repository.submitAppFeedback(
@@ -1139,6 +1200,26 @@ fun MainScreen(
                         adaptiveInfo = adaptiveInfo,
                         onDuaClick = { dua -> onItemClick(com.asloobulhayat.eternalecho.DuaDetailRoute(dua.id, dua.slug)) }
                     )
+                }
+                6 -> if (isLoggedIn) {
+                    BooksScreen(
+                        onBack = {},
+                        onRead = { bookId -> onItemClick(BookPdfReaderRoute(bookId)) },
+                        showRootBack = false,
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(24.dp)
+                        ) {
+                            Text("Sign in to join a book circle.", fontWeight = FontWeight.Bold)
+                            Button(onClick = { onItemClick(AuthRoute) }) {
+                                Text("Sign In")
+                            }
+                        }
+                    }
                 }
                 5 -> if (AppConfig.IS_LENS_FEATURE_ENABLED) {
                     QuranicLensTab(

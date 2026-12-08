@@ -29,6 +29,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object QuranReadRoute : NavKey
 @Serializable data object SurveyRoute : NavKey
 @Serializable data class WordSearchRoute(val query: String = "") : NavKey
+@Serializable data object BooksRoute : NavKey
+@Serializable data class BookPdfReaderRoute(val bookId: Int) : NavKey
 @Serializable data class InsightQuizRoute(
     val markType: String,
     val questionId: String,

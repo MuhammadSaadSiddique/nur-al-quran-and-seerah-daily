@@ -23,3 +23,10 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Static files may be cached. HTML is marked no-store by the app.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|mjs|map|jpg|jpeg|png|gif|webp|svg|ico|woff2?|ttf|eot)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>

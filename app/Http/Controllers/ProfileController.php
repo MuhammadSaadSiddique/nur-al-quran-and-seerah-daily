@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Testimonial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Testimonial;
 
 class ProfileController extends Controller
 {
@@ -14,7 +14,9 @@ class ProfileController extends Controller
         $user->ensureAffiliateCode();
         $user->loadCount('referrals');
         $engagement = app(\App\Services\DailyEngagementService::class)->todayStatus($user);
-        return view('profile', compact('user', 'engagement'));
+        $completedBooks = app(\App\Services\BookCircleService::class)->completedFor($user);
+
+        return view('profile', compact('user', 'engagement', 'completedBooks'));
     }
 
     public function update(Request $request)
@@ -24,7 +26,7 @@ class ProfileController extends Controller
             'display_name' => 'nullable|string|max:255',
             'password' => 'nullable|string|min:6|max:100',
         ];
-        if ($request->filled('password') && !empty($user->password)) {
+        if ($request->filled('password') && ! empty($user->password)) {
             $rules['current_password'] = 'required|string';
         }
         $request->validate($rules);
@@ -33,14 +35,15 @@ class ProfileController extends Controller
             $user->display_name = $request->display_name;
         }
         if ($request->filled('password')) {
-            if (!empty($user->password)
-                && !\Illuminate\Support\Facades\Hash::check((string) $request->input('current_password'), $user->password)) {
+            if (! empty($user->password)
+                && ! \Illuminate\Support\Facades\Hash::check((string) $request->input('current_password'), $user->password)) {
                 if ($request->wantsJson()) {
                     return response()->json([
                         'success' => false,
                         'error' => 'Current password is incorrect.',
                     ], 422);
                 }
+
                 return back()->withErrors(['current_password' => 'Current password is incorrect.']);
             }
             $user->password = \Illuminate\Support\Facades\Hash::make($request->password);
@@ -50,7 +53,7 @@ class ProfileController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Profile updated successfully!'
+                'message' => 'Profile updated successfully!',
             ]);
         }
 
@@ -61,6 +64,7 @@ class ProfileController extends Controller
     {
         $user = Auth::user();
         $quizzes = $user->quizzes()->get();
+
         return view('stats', compact('user', 'quizzes'));
     }
 
@@ -68,7 +72,7 @@ class ProfileController extends Controller
     {
         $user = Auth::user();
         $bookmarks = $user->bookmarked_questions ?? [];
-        
+
         $quranBookmarks = [];
         if ($user->quran_access_token) {
             $quranBookmarks = $quranApiService->getQuranBookmarks($user) ?? [];

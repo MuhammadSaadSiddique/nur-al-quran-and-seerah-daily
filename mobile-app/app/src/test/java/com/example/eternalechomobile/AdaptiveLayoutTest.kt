@@ -8,6 +8,7 @@ import com.asloobulhayat.eternalecho.ui.adaptive.Posture
 import com.asloobulhayat.eternalecho.ui.adaptive.WindowHeightClass
 import com.asloobulhayat.eternalecho.ui.adaptive.WindowWidthClass
 import com.asloobulhayat.eternalecho.ui.adaptive.calculateAdaptiveInfo
+import com.asloobulhayat.eternalecho.ui.adaptive.flexibleNavigation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -129,5 +130,32 @@ class AdaptiveLayoutTest {
         assertTrue(info.isBook)
         assertTrue(info.isDualPane)
         assertTrue("Book foldable should use navigation rail", info.shouldUseNavigationRail)
+    }
+
+    @Test
+    fun testCompactPhoneKeepsBooksOnTheBarAndOverflowsTheRest() {
+        val indexes = listOf(0, 10, 6, 5, 2, 3, 1)
+        val layout = flexibleNavigation(indexes, { it }, 390.dp, useRail = false)
+
+        assertEquals(listOf(0, 10, 6, 2), layout.visible)
+        assertEquals(listOf(5, 3, 1), layout.overflow)
+    }
+
+    @Test
+    fun testNarrowPhoneUsesFewerNavigationSlots() {
+        val indexes = listOf(0, 10, 6, 5, 2, 3, 1)
+        val layout = flexibleNavigation(indexes, { it }, 320.dp, useRail = false)
+
+        assertEquals(listOf(0, 10, 6), layout.visible)
+        assertTrue(layout.overflow.containsAll(listOf(5, 2, 3, 1)))
+    }
+
+    @Test
+    fun testNavigationRailKeepsEveryDestinationIncludingBooks() {
+        val indexes = listOf(0, 10, 6, 5, 2, 3, 1)
+        val layout = flexibleNavigation(indexes, { it }, 800.dp, useRail = true)
+
+        assertEquals(indexes, layout.visible)
+        assertTrue(layout.overflow.isEmpty())
     }
 }

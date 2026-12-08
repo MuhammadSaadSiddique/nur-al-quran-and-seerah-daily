@@ -389,6 +389,8 @@
 
     </div>
 
+    @include('partials.support-community')
+
     {{-- Related Duas in Same Category --}}
     @if($relatedDuas->isNotEmpty())
     <div class="space-y-4">

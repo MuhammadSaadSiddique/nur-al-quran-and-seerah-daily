@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Visit;
+use App\Support\CloudflareIps;
 use App\Support\TrafficSource;
 use App\Support\UserAgent;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -23,21 +24,21 @@ use Throwable;
 class VisitTracker
 {
     public const VISITOR_COOKIE = 'ee_vid';
+
     public const VISIT_COOKIE = 'ee_visit';
+
     private const VISITOR_COOKIE_MINUTES = 60 * 24 * 730;
 
-    public function __construct(private readonly VisitorGeoLocator $geo)
-    {
-    }
+    public function __construct(private readonly VisitorGeoLocator $geo) {}
 
     public function shouldTrack(Request $request, Response $response): bool
     {
-        if (!config('visitors.enabled', true) || !$request->isMethod('GET')) {
+        if (! config('visitors.enabled', true) || ! $request->isMethod('GET')) {
             return false;
         }
 
         if ($response->getStatusCode() !== 200
-            || !str_starts_with(strtolower((string) $response->headers->get('Content-Type')), 'text/html')) {
+            || ! str_starts_with(strtolower((string) $response->headers->get('Content-Type')), 'text/html')) {
             return false;
         }
 
@@ -49,12 +50,12 @@ class VisitTracker
             return false;
         }
 
-        if (UserAgent::isBot($request->userAgent())) {
+        if (UserAgent::isBot($request->userAgent()) || $this->cloudflareBot($request)) {
             return false;
         }
 
         // Admins browsing their own site would skew the numbers.
-        return !($request->user()?->is_admin);
+        return ! ($request->user()?->is_admin);
     }
 
     /**
@@ -78,7 +79,7 @@ class VisitTracker
         $visitKey = $continues ? $activeKey : $source['key'];
 
         $response->headers->setCookie(cookie(self::VISITOR_COOKIE, $visitorId, self::VISITOR_COOKIE_MINUTES));
-        $response->headers->setCookie(cookie(self::VISIT_COOKIE, $visitUuid . '|' . $visitKey, max(1, (int) config('visitors.session_minutes', 30))));
+        $response->headers->setCookie(cookie(self::VISIT_COOKIE, $visitUuid.'|'.$visitKey, max(1, (int) config('visitors.session_minutes', 30))));
 
         return [
             'continues' => $continues,
@@ -126,6 +127,15 @@ class VisitTracker
     private function create(Request $request, array $pending): void
     {
         $source = $pending['source'];
+        $location = $this->geo->locate($request);
+        $hosting = (bool) ($location['hosting'] ?? false);
+        unset($location['hosting']);
+
+        // Datacenter addresses (Ashburn, Santa Clara, and the like) are not readers.
+        // A signed-in person on a VPN is still recorded.
+        if ($hosting && ! $pending['user_id']) {
+            return;
+        }
 
         Visit::create([
             'uuid' => $pending['visit_uuid'],
@@ -141,22 +151,34 @@ class VisitTracker
             'utm_source' => $source['utm_source'],
             'utm_medium' => $source['utm_medium'],
             'utm_campaign' => $source['utm_campaign'],
-            ...$this->geo->locate($request),
+            ...$location,
             ...UserAgent::parse($request->userAgent()),
             'started_at' => $pending['at'],
             'last_seen_at' => $pending['at'],
         ]);
     }
 
+    /** Cloudflare Bot Fight / Bot Management score, trusted only from an edge. */
+    private function cloudflareBot(Request $request): bool
+    {
+        if (! CloudflareIps::isEdge($request)) {
+            return false;
+        }
+
+        $score = $request->headers->get('CF-Bot-Score');
+
+        return is_numeric($score) && (int) $score >= 1 && (int) $score < 30;
+    }
+
     private function path(Request $request): string
     {
-        return mb_substr('/' . ltrim($request->path(), '/'), 0, 500);
+        return mb_substr('/'.ltrim($request->path(), '/'), 0, 500);
     }
 
     /** @return array{0: ?string, 1: ?string} */
     private function parseVisitCookie(mixed $value): array
     {
-        if (!is_string($value) || !str_contains($value, '|')) {
+        if (! is_string($value) || ! str_contains($value, '|')) {
             return [null, null];
         }
         [$uuid, $key] = explode('|', $value, 2);

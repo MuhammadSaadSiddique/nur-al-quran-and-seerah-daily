@@ -218,6 +218,7 @@ fun HomeScreen(
     onReflectClick: () -> Unit = {},
     onReadingProgressClick: () -> Unit = {},
     onWordSearch: (String) -> Unit = {},
+    onBooksClick: () -> Unit = {},
     onClaimStreakClick: () -> Unit = {},
     onEngagementActivityClick: (String) -> Unit = {},
     onThemeSettingsClick: (() -> Unit)? = null,
@@ -400,6 +401,11 @@ fun HomeScreen(
                         palette = palette,
                         onContinueClick = onReadingProgressClick
                     )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+
+                FadeSlideIn(delayMillis = 70) {
+                    com.asloobulhayat.eternalecho.ui.books.BooksHomeCard(onClick = onBooksClick)
                 }
                 Spacer(modifier = Modifier.height(14.dp))
 

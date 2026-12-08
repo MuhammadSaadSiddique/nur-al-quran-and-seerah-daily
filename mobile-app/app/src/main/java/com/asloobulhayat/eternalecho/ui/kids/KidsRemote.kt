@@ -1,5 +1,6 @@
 package com.asloobulhayat.eternalecho.ui.kids
 
+import com.asloobulhayat.eternalecho.data.ApiClient
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -21,16 +22,24 @@ data class KidsRankRow(
     val stars: Int,
 )
 
-private const val KIDS_API = "https://theeternalecho.asloobulhayat.com/api/kids"
-
 object KidsRemote {
+    private fun kidsApi(): String = FajrLinks.kidsRoot(ApiClient.V2_BASE_URL)
+
+    /** A switched child is stored on the phone before the server has issued a 48-character token. */
+    suspend fun readyProfile(profile: KidsProfile): KidsProfile {
+        val years = profile.age.takeIf { it in 4..16 } ?: 8
+        val className = profile.className.trim().ifBlank { "Family" }
+        val token = profile.token.takeIf { it.length == 48 }
+        return savePlayer(profile.name.trim().ifBlank { "Child" }, years, className, token)
+    }
+
     suspend fun savePlayer(name: String, age: Int, className: String, token: String?): KidsProfile = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("name", name)
             .put("age", age)
             .put("class_name", className)
-        if (!token.isNullOrBlank()) body.put("token", token)
-        val json = post("$KIDS_API/player", body)
+        if (!token.isNullOrBlank() && token.length == 48) body.put("token", token)
+        val json = post("${kidsApi()}/player", body)
         KidsProfile(
             id = json.getLong("id"),
             token = json.getString("token"),
@@ -43,7 +52,7 @@ object KidsRemote {
 
     suspend fun submitScore(profile: KidsProfile, slug: String, timeMs: Long, stars: Int, score: Int): KidsRank = withContext(Dispatchers.IO) {
         val json = post(
-            "$KIDS_API/score",
+            "${kidsApi()}/score",
             JSONObject()
                 .put("token", profile.token)
                 .put("game", slug)
@@ -63,7 +72,7 @@ object KidsRemote {
     }
 
     suspend fun leaderboard(slug: String): Pair<String, List<KidsRankRow>> = withContext(Dispatchers.IO) {
-        val json = get("$KIDS_API/leaderboard?game=$slug")
+        val json = get("${kidsApi()}/leaderboard?game=$slug")
         val rows = json.getJSONArray("rows")
         val parsed = buildList {
             for (index in 0 until rows.length()) {

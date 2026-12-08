@@ -94,7 +94,7 @@ class User extends Authenticatable
         });
 
         static::saving(function (User $user) {
-            if (!$user->isDirty('is_admin') && !$user->isDirty('is_researcher')) {
+            if (! $user->isDirty('is_admin') && ! $user->isDirty('is_researcher')) {
                 return;
             }
 
@@ -104,7 +104,7 @@ class User extends Authenticatable
             }
 
             $actor = Auth::user();
-            if (!$actor || !$actor->is_admin) {
+            if (! $actor || ! $actor->is_admin) {
                 $user->is_admin = (bool) $user->getOriginal('is_admin');
                 $user->is_researcher = (bool) $user->getOriginal('is_researcher');
             }
@@ -149,6 +149,11 @@ class User extends Authenticatable
     public function circleMemberships()
     {
         return $this->hasMany(CircleMember::class);
+    }
+
+    public function bookMemberships()
+    {
+        return $this->hasMany(BookMembership::class);
     }
 
     public function isChild(): bool
@@ -196,7 +201,7 @@ class User extends Authenticatable
     public function scopePublicRanking($query)
     {
         try {
-            if (!Schema::hasColumn('users', 'account_kind')) {
+            if (! Schema::hasColumn('users', 'account_kind')) {
                 return $query;
             }
         } catch (\Throwable) {
@@ -232,12 +237,12 @@ class User extends Authenticatable
             return '';
         }
 
-        if (!empty($this->affiliate_code)) {
+        if (! empty($this->affiliate_code)) {
             return (string) $this->affiliate_code;
         }
 
         try {
-            if (!Schema::hasColumn('users', 'affiliate_code')) {
+            if (! Schema::hasColumn('users', 'affiliate_code')) {
                 return '';
             }
         } catch (\Throwable) {
@@ -290,7 +295,7 @@ class User extends Authenticatable
         }
 
         $referrer = static::query()->where('affiliate_code', $code)->first();
-        if (!$referrer || (int) $referrer->id === (int) $this->id) {
+        if (! $referrer || (int) $referrer->id === (int) $this->id) {
             return 0;
         }
 
@@ -299,7 +304,7 @@ class User extends Authenticatable
         return app(\App\Services\ContributionPoints::class)->award(
             $referrer,
             \App\Services\ContributionPoints::AFFILIATE_SIGNUP,
-            'affiliate_signup:' . $this->id
+            'affiliate_signup:'.$this->id
         );
     }
 
@@ -348,7 +353,7 @@ class User extends Authenticatable
 
     public function getMaxPossibleScoreAttribute(): int
     {
-        if (!$this->difficulty_stats || !isset($this->difficulty_stats['total'])) {
+        if (! $this->difficulty_stats || ! isset($this->difficulty_stats['total'])) {
             return $this->total_questions > 0 ? $this->total_questions * 5 : 0;
         }
 
@@ -378,15 +383,19 @@ class User extends Authenticatable
             return 0;
         }
         $accuracy = (int) round(($this->quiz_score / $maxPossible) * 100);
+
         return min(100, max(0, $accuracy));
     }
 
     public function getSpiritualLevelAttribute(): string
     {
-        if ($this->total_questions > 50)
+        if ($this->total_questions > 50) {
             return 'Knowledge Seeker';
-        if ($this->total_questions > 10)
+        }
+        if ($this->total_questions > 10) {
             return 'Aspirant';
+        }
+
         return 'Novice';
     }
 
@@ -398,7 +407,7 @@ class User extends Authenticatable
         $lastDate = null;
         if ($this->last_streak_date instanceof \DateTimeInterface) {
             $lastDate = $this->last_streak_date->format('Y-m-d');
-        } elseif (is_string($this->last_streak_date) && !empty($this->last_streak_date)) {
+        } elseif (is_string($this->last_streak_date) && ! empty($this->last_streak_date)) {
             $lastDate = substr($this->last_streak_date, 0, 10);
         }
 
@@ -412,7 +421,7 @@ class User extends Authenticatable
                 'last_streak_date' => $today,
                 'is_active_today' => true,
                 'points_awarded' => 0,
-                'message' => 'Streak already maintained for today!'
+                'message' => 'Streak already maintained for today!',
             ];
         }
 
@@ -429,7 +438,7 @@ class User extends Authenticatable
         $this->last_streak_date = $today;
 
         $history = is_array($this->streak_history) ? $this->streak_history : [];
-        if (!in_array($today, $history)) {
+        if (! in_array($today, $history)) {
             $history[] = $today;
             if (count($history) > 60) {
                 $history = array_slice($history, -60);
@@ -440,7 +449,7 @@ class User extends Authenticatable
         try {
             $this->save();
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Streak persistence error: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::warning('Streak persistence error: '.$e->getMessage());
         }
 
         $points = app(\App\Services\ContributionPoints::class)->forDailyStreak($this, (int) $this->streak_count, $today);
@@ -452,7 +461,7 @@ class User extends Authenticatable
             'last_streak_date' => $today,
             'is_active_today' => true,
             'points_awarded' => $points,
-            'message' => 'Daily streak increased! Keep up your devotion.'
+            'message' => 'Daily streak increased! Keep up your devotion.',
         ];
     }
 
@@ -464,7 +473,7 @@ class User extends Authenticatable
         $lastDate = null;
         if ($this->last_streak_date instanceof \DateTimeInterface) {
             $lastDate = $this->last_streak_date->format('Y-m-d');
-        } elseif (is_string($this->last_streak_date) && !empty($this->last_streak_date)) {
+        } elseif (is_string($this->last_streak_date) && ! empty($this->last_streak_date)) {
             $lastDate = substr($this->last_streak_date, 0, 10);
         }
 
@@ -472,7 +481,7 @@ class User extends Authenticatable
 
         // Effective streak is 0 if last activity was before yesterday and not checked in today
         $effectiveStreak = (int) ($this->streak_count ?? 0);
-        if ($lastDate && $lastDate < $yesterday && !$isActiveToday) {
+        if ($lastDate && $lastDate < $yesterday && ! $isActiveToday) {
             $effectiveStreak = 0;
         }
 
@@ -481,7 +490,7 @@ class User extends Authenticatable
             'longest_streak' => (int) ($this->longest_streak ?? 0),
             'is_active_today' => $isActiveToday,
             'last_streak_date' => $lastDate,
-            'streak_history' => is_array($this->streak_history) ? $this->streak_history : []
+            'streak_history' => is_array($this->streak_history) ? $this->streak_history : [],
         ];
     }
 
@@ -491,6 +500,7 @@ class User extends Authenticatable
     public function getCompletedSurahs(): array
     {
         $mastery = is_array($this->para_mastery) ? $this->para_mastery : [];
+
         return array_map('intval', $mastery['completed_surahs'] ?? []);
     }
 
@@ -518,7 +528,7 @@ class User extends Authenticatable
 
         return [
             'status' => $status,
-            'is_read' => !$isRead,
+            'is_read' => ! $isRead,
             'surah_number' => $surahNumber,
             'total_completed' => count($surahs),
         ];
@@ -546,7 +556,7 @@ class User extends Authenticatable
 
         return [
             'status' => $status,
-            'is_completed' => !$isDone,
+            'is_completed' => ! $isDone,
             'para_number' => $paraNumber,
             'total_completed' => count($completed),
         ];
@@ -572,10 +582,10 @@ class User extends Authenticatable
 
         $mastery = is_array($this->para_mastery) ? $this->para_mastery : [];
         $readInsights = $mastery['read_insights'] ?? [];
-        $key = strtoupper($type) . ':' . $insightId;
+        $key = strtoupper($type).':'.$insightId;
         $alreadyRead = in_array($key, $readInsights, true);
 
-        if (!$alreadyRead) {
+        if (! $alreadyRead) {
             $readInsights[] = $key;
             $mastery['read_insights'] = $readInsights;
             $this->para_mastery = $mastery;
@@ -604,9 +614,12 @@ class User extends Authenticatable
      */
     public function isInsightRead(string $type, ?string $insightId = null): bool
     {
-        if (!$insightId) return false;
+        if (! $insightId) {
+            return false;
+        }
         $mastery = is_array($this->para_mastery) ? $this->para_mastery : [];
         $readInsights = $mastery['read_insights'] ?? [];
-        return in_array(strtoupper($type) . ':' . $insightId, $readInsights);
+
+        return in_array(strtoupper($type).':'.$insightId, $readInsights);
     }
 }

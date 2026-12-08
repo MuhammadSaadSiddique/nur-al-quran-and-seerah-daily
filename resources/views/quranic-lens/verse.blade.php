@@ -758,6 +758,8 @@
         </div>
     </div>
 
+    @include('partials.support-community')
+
     {{-- Word Tag Modal --}}
     @unless(auth()->check() && auth()->user()->isChild())
     <div x-show="showWordTagModal" x-cloak

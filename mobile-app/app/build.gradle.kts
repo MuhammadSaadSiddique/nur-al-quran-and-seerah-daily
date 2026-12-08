@@ -61,6 +61,7 @@ dependencies {
   implementation(composeBom)
   androidTestImplementation(composeBom)
 
+
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.fragment.ktx)

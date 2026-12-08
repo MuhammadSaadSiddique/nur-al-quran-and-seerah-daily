@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\CloudflareIps;
 use App\Support\Countries;
+use App\Support\HostingNetwork;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,9 +18,9 @@ use Throwable;
  */
 class VisitorGeoLocator
 {
-    private const EMPTY = ['country_code' => null, 'region' => null, 'city' => null];
+    private const EMPTY = ['country_code' => null, 'region' => null, 'city' => null, 'hosting' => false];
 
-    /** @return array{country_code: ?string, region: ?string, city: ?string} */
+    /** @return array{country_code: ?string, region: ?string, city: ?string, hosting: bool} */
     public function locate(Request $request): array
     {
         $fromHeaders = $this->fromHeaders($request);
@@ -42,13 +44,19 @@ class VisitorGeoLocator
             'country_code' => $fromHeaders['country_code'] ?? $looked['country_code'],
             'region' => $fromHeaders['region'] ?? $looked['region'],
             'city' => $fromHeaders['city'] ?? $looked['city'],
+            'hosting' => (bool) ($looked['hosting'] ?? false),
         ];
     }
 
     /** Public client IP, or null for private/reserved addresses (local dev, LAN). */
     public function clientIp(Request $request): ?string
     {
-        $candidates = [$request->header('CF-Connecting-IP'), $request->header('True-Client-IP'), $request->ip()];
+        $candidates = [];
+        if (CloudflareIps::isEdge($request)) {
+            $candidates[] = $request->header('CF-Connecting-IP');
+            $candidates[] = $request->header('True-Client-IP');
+        }
+        $candidates[] = $request->ip();
 
         foreach ($candidates as $ip) {
             $ip = trim((string) $ip);
@@ -60,11 +68,12 @@ class VisitorGeoLocator
         return null;
     }
 
-    /** @return array{country_code: ?string, region: ?string, city: ?string} */
+    /** @return array{country_code: ?string, region: ?string, city: ?string, hosting: bool} */
     private function fromHeaders(Request $request): array
     {
+        $cloudflare = CloudflareIps::isEdge($request);
         $country = Countries::normalize(
-            $request->header('CF-IPCountry')
+            ($cloudflare ? $request->header('CF-IPCountry') : null)
             ?? $request->header('CloudFront-Viewer-Country')
             ?? $request->header('X-Vercel-IP-Country')
             ?? $request->header('X-Country-Code')
@@ -74,22 +83,30 @@ class VisitorGeoLocator
             return self::EMPTY;
         }
 
+        $regionHeader = $request->header('CloudFront-Viewer-Country-Region-Name') ?? $request->header('X-Vercel-IP-Country-Region');
+        $cityHeader = $request->header('CloudFront-Viewer-City') ?? $request->header('X-Vercel-IP-City');
+        if ($cloudflare) {
+            $regionHeader = $request->header('CF-Region') ?? $regionHeader;
+            $cityHeader = $request->header('CF-IPCity') ?? $cityHeader;
+        }
+
         return [
             'country_code' => $country,
-            'region' => $this->text($request->header('CF-Region') ?? $request->header('CloudFront-Viewer-Country-Region-Name') ?? $request->header('X-Vercel-IP-Country-Region')),
-            'city' => $this->text(rawurldecode((string) ($request->header('CF-IPCity') ?? $request->header('CloudFront-Viewer-City') ?? $request->header('X-Vercel-IP-City')))),
+            'region' => $this->text($regionHeader),
+            'city' => $this->text(rawurldecode((string) $cityHeader)),
+            'hosting' => false,
         ];
     }
 
-    /** @return array{country_code: ?string, region: ?string, city: ?string} */
+    /** @return array{country_code: ?string, region: ?string, city: ?string, hosting: bool} */
     private function lookup(string $ip): array
     {
         $driver = (string) config('visitors.geo.driver', 'ipinfo');
-        if (!in_array($driver, ['ipinfo', 'ipapi'], true)) {
+        if (! in_array($driver, ['ipinfo', 'ipapi'], true)) {
             return self::EMPTY;
         }
 
-        $key = 'visitor-geo:' . hash_hmac('sha256', $ip, (string) config('app.key'));
+        $key = 'visitor-geo:'.hash_hmac('sha256', $ip, (string) config('app.key'));
         $cached = Cache::get($key);
         if (is_array($cached)) {
             return $cached;
@@ -113,7 +130,7 @@ class VisitorGeoLocator
 
     private function ipinfo(string $ip): array
     {
-        $response = $this->http()->get('https://ipinfo.io/' . urlencode($ip) . '/json', array_filter([
+        $response = $this->http()->get('https://ipinfo.io/'.urlencode($ip).'/json', array_filter([
             'token' => config('visitors.geo.token'),
         ]));
         $data = $response->successful() ? (array) $response->json() : [];
@@ -122,16 +139,17 @@ class VisitorGeoLocator
             'country_code' => Countries::normalize($data['country'] ?? null),
             'region' => $this->text($data['region'] ?? null),
             'city' => $this->text($data['city'] ?? null),
+            'hosting' => HostingNetwork::matches($data['hostname'] ?? null, $data['org'] ?? null),
         ];
     }
 
     private function ipapi(string $ip): array
     {
-        $response = $this->http()->get('https://ipapi.co/' . urlencode($ip) . '/json/', array_filter([
+        $response = $this->http()->get('https://ipapi.co/'.urlencode($ip).'/json/', array_filter([
             'key' => config('visitors.geo.token'),
         ]));
         $data = $response->successful() ? (array) $response->json() : [];
-        if (!empty($data['error'])) {
+        if (! empty($data['error'])) {
             return self::EMPTY;
         }
 
@@ -139,6 +157,7 @@ class VisitorGeoLocator
             'country_code' => Countries::normalize($data['country_code'] ?? null),
             'region' => $this->text($data['region'] ?? null),
             'city' => $this->text($data['city'] ?? null),
+            'hosting' => HostingNetwork::matches($data['org'] ?? null, $data['asn'] ?? null, $data['network'] ?? null),
         ];
     }
 

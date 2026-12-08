@@ -1,18 +1,28 @@
 package com.asloobulhayat.eternalecho.ui.adaptive
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.asloobulhayat.eternalecho.config.AppConfig
 
 data class NavigationDestination(
@@ -25,18 +35,16 @@ val defaultNavigationDestinations: List<NavigationDestination>
     get() = buildList {
         add(NavigationDestination(0, "Home", Icons.Default.Home))
         add(NavigationDestination(10, "Surahs", Icons.AutoMirrored.Filled.List))
+        add(NavigationDestination(6, "Books", Icons.AutoMirrored.Filled.MenuBook))
         if (AppConfig.IS_LENS_FEATURE_ENABLED) {
             add(NavigationDestination(5, "Lens", Icons.Default.Search))
         }
         add(NavigationDestination(2, "Seerah", Icons.Default.Person))
         add(NavigationDestination(3, "History", Icons.Default.Info))
-//        if (AppConfig.IS_DUAS_FEATURE_ENABLED) {
-//            add(NavigationDestination(4, "Duas", Icons.Default.Favorite))
-//        }
-
         add(NavigationDestination(1, "Rank", Icons.Default.Star))
     }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdaptiveNavigationScaffold(
     adaptiveInfo: WindowAdaptiveInfo,
@@ -47,8 +55,15 @@ fun AdaptiveNavigationScaffold(
     destinations: List<NavigationDestination> = defaultNavigationDestinations,
     content: @Composable (PaddingValues) -> Unit
 ) {
+    val layout = flexibleNavigation(
+        destinations = destinations,
+        indexOf = { it.index },
+        screenWidthDp = adaptiveInfo.screenWidthDp,
+        useRail = adaptiveInfo.shouldUseNavigationRail,
+    )
+    var moreOpen by remember { mutableStateOf(false) }
+
     if (adaptiveInfo.shouldUseNavigationRail) {
-        // Landscape or Tablet / Expanded screen: Navigation Rail on the start side
         Row(
             modifier = modifier
                 .fillMaxSize()
@@ -61,14 +76,26 @@ fun AdaptiveNavigationScaffold(
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxHeight()
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-                for (dest in destinations) {
-                    NavigationRailItem(
-                        selected = selectedTab == dest.index,
-                        onClick = { onTabSelected(dest.index) },
-                        icon = { Icon(dest.icon, contentDescription = dest.title) },
-                        label = { Text(dest.title) }
-                    )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    for (dest in layout.visible) {
+                        NavigationRailItem(
+                            selected = selectedTab == dest.index,
+                            onClick = { onTabSelected(dest.index) },
+                            icon = { Icon(dest.icon, contentDescription = dest.title) },
+                            label = {
+                                Text(
+                                    dest.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
@@ -84,7 +111,6 @@ fun AdaptiveNavigationScaffold(
             }
         }
     } else {
-        // Compact phone portrait or TableTop (Flex) mode: Bottom Navigation Bar
         Scaffold(
             topBar = topBar,
             bottomBar = {
@@ -92,12 +118,29 @@ fun AdaptiveNavigationScaffold(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp
                 ) {
-                    for (dest in destinations) {
+                    for (dest in layout.visible) {
                         NavigationBarItem(
                             selected = selectedTab == dest.index,
                             onClick = { onTabSelected(dest.index) },
                             icon = { Icon(dest.icon, contentDescription = dest.title) },
-                            label = { Text(dest.title) }
+                            label = {
+                                Text(
+                                    dest.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        )
+                    }
+                    if (layout.overflow.isNotEmpty()) {
+                        NavigationBarItem(
+                            selected = layout.overflow.any { it.index == selectedTab },
+                            onClick = { moreOpen = true },
+                            icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "More") },
+                            label = {
+                                Text("More", maxLines = 1, fontSize = 11.sp)
+                            }
                         )
                     }
                 }
@@ -105,6 +148,34 @@ fun AdaptiveNavigationScaffold(
             modifier = modifier.fillMaxSize()
         ) { paddingValues ->
             content(paddingValues)
+        }
+
+        if (moreOpen) {
+            ModalBottomSheet(onDismissRequest = { moreOpen = false }) {
+                Text(
+                    "More",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                )
+                for (dest in layout.overflow) {
+                    ListItem(
+                        headlineContent = { Text(dest.title) },
+                        leadingContent = { Icon(dest.icon, contentDescription = null) },
+                        modifier = Modifier.clickable {
+                            moreOpen = false
+                            onTabSelected(dest.index)
+                        },
+                        colors = if (selectedTab == dest.index) {
+                            ListItemDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                            )
+                        } else {
+                            ListItemDefaults.colors()
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }

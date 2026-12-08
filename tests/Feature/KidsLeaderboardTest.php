@@ -26,6 +26,12 @@ class KidsLeaderboardTest extends TestCase
         $this->assertSame(48, strlen($token));
         $this->assertSame('Class 3', $created->json('class_label'));
 
+        $this->postJson('/api/kids/player', [
+            'name' => 'Ali 2',
+            'age' => 8,
+            'class_name' => 'Family',
+        ])->assertOk()->assertJsonPath('name', 'Ali 2');
+
         $this->postJson('/api/kids/score', [
             'token' => $token,
             'game' => 'balloon-pop',

@@ -525,11 +525,15 @@ fun KidsPlayScreen(slug: String, onBack: () -> Unit, modifier: Modifier = Modifi
         val stars = kidsStars(game, play)
         val points = play.score
         val message = try {
-            KidsRemote.submitScore(child, slug, time, stars, points).message
+            val ready = KidsRemote.readyProfile(child)
+            KidsProfileStore.save(context, ready)
+            profile = ready
+            KidsRemote.submitScore(ready, slug, time, stars, points).message
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
-        } catch (_: Exception) {
-            "The time is on this picture. The leaderboard could not be reached."
+        } catch (failure: Exception) {
+            failure.message?.takeIf { it.isNotBlank() }
+                ?: "The time is on this picture. The leaderboard could not be reached."
         }
         if (play.phase == KidsPhase.DONE) rankText = message
     }

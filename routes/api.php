@@ -71,5 +71,22 @@ Route::prefix('v2')->middleware('throttle:60,1')->group(function () {
         Route::post('/circles/{circle}/children/{child}/play', [\App\Http\Controllers\Api\V2\CircleController::class, 'play']);
         Route::post('/circles/exit-kids', [\App\Http\Controllers\Api\V2\CircleController::class, 'exitKids']);
         Route::post('/circles/children/{child}/pin', [\App\Http\Controllers\Api\V2\CircleController::class, 'resetPin']);
+
+        Route::get('/books', [\App\Http\Controllers\Api\V2\BookController::class, 'index']);
+        Route::post('/books', [\App\Http\Controllers\Api\V2\BookController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('/books/completed', [\App\Http\Controllers\Api\V2\BookController::class, 'completed']);
+        Route::get('/books/{book}', [\App\Http\Controllers\Api\V2\BookController::class, 'show']);
+        Route::post('/books/{book}/join', [\App\Http\Controllers\Api\V2\BookController::class, 'join']);
+        Route::post('/books/{book}/goal', [\App\Http\Controllers\Api\V2\BookController::class, 'goal']);
+        Route::post('/books/{book}/already-read', [\App\Http\Controllers\Api\V2\BookController::class, 'alreadyRead']);
+        Route::delete('/books/{book}/membership', [\App\Http\Controllers\Api\V2\BookController::class, 'leave']);
+        Route::post('/books/{book}/progress', [\App\Http\Controllers\Api\V2\BookController::class, 'progress']);
+        Route::post('/books/{book}/bookmarks', [\App\Http\Controllers\Api\V2\BookController::class, 'bookmark']);
+        Route::post('/books/{book}/review', [\App\Http\Controllers\Api\V2\BookController::class, 'review']);
+        Route::get('/books/{book}/notes', [\App\Http\Controllers\Api\V2\BookController::class, 'notes']);
+        Route::post('/books/{book}/notes', [\App\Http\Controllers\Api\V2\BookController::class, 'storeNote'])->middleware('throttle:20,1');
+        Route::post('/books/{book}/notes/{note}/report', [\App\Http\Controllers\Api\V2\BookController::class, 'reportNote'])->middleware('throttle:20,1');
+        Route::post('/books/{book}/report-url', [\App\Http\Controllers\Api\V2\BookController::class, 'reportUrl'])->middleware('throttle:10,1');
+        Route::get('/books/{book}/file', [\App\Http\Controllers\Api\V2\BookController::class, 'file']);
     });
 });

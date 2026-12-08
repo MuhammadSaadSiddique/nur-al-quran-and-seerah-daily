@@ -67,6 +67,8 @@ class KidsGamesTest {
         assertTrue(rounds.flatten().none { it.name.contains(Regex("\\d")) })
 
         assertEquals(listOf("Fajr", "Zuhr", "Asr", "Maghrib", "Isha"), KidsCatalog.prayers.map { it.name })
+        assertEquals("http://192.168.1.81:8000/api/kids", FajrLinks.kidsRoot("http://192.168.1.81:8000/api/v2"))
+        assertEquals("https://theeternalecho.asloobulhayat.com/api/kids", FajrLinks.kidsRoot("https://theeternalecho.asloobulhayat.com/api/v2"))
         assertEquals(listOf("Shahadah", "Salah", "Zakat", "Sawm", "Hajj"), KidsCatalog.pillars.map { it.name })
         assertEquals("Born in Makkah", KidsCatalog.seerahEarly.first().name)
         assertEquals("Entered Madinah", KidsCatalog.seerahHijrah.last().name)

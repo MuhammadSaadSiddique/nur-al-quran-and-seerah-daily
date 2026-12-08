@@ -42,6 +42,14 @@ class DuasAndOnboardingTest {
     }
 
     @Test
+    fun testBooksDestinationIsInGlobalNavigation() {
+        val destinations = com.asloobulhayat.eternalecho.ui.adaptive.defaultNavigationDestinations
+        val books = destinations.find { it.index == 6 }
+        assertNotNull("Books belongs in the global navigation", books)
+        assertEquals("Books", books?.title)
+    }
+
+    @Test
     fun testLensFeatureFlagGuard() {
         val destinations = com.asloobulhayat.eternalecho.ui.adaptive.defaultNavigationDestinations
         val hasLensDestination = destinations.any { it.index == 5 }

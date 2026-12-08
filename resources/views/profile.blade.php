@@ -165,6 +165,31 @@
             @endif
         </div>
 
+        <div class="bg-white rounded-[2.5rem] p-8 shadow-xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <h3 class="text-lg font-black text-slate-900 uppercase tracking-wider">Books finished</h3>
+                <a href="{{ route('books.index') }}" class="text-xs font-black uppercase tracking-widest text-emerald-700">Open books</a>
+            </div>
+            @if($completedBooks->isEmpty())
+                <p class="text-sm font-medium text-slate-500">Finished books appear here after a review, including books you add as already read.</p>
+            @else
+                <div class="divide-y divide-slate-100">
+                    @foreach($completedBooks as $finished)
+                        <div class="py-4 space-y-1">
+                            <div class="flex justify-between gap-3">
+                                <a href="{{ route('books.show', $finished['book_id']) }}" class="font-black text-slate-900">{{ $finished['title'] }}</a>
+                                <span class="text-xs font-black uppercase tracking-widest text-emerald-700">{{ $finished['completion_source'] === 'already_read' ? 'Already read' : 'Finished in the circle' }}</span>
+                            </div>
+                            <p class="text-xs font-bold text-slate-400">{{ $finished['completed_at'] }} @if($finished['rating']) · {{ $finished['rating'] }}/5 @endif</p>
+                            @if($finished['review'])
+                                <p class="text-sm font-medium text-slate-600">{{ $finished['review'] }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+
         {{-- Growth Summary --}}
         <div class="bg-white rounded-[2.5rem] p-8 shadow-xl border border-slate-100 space-y-4">
             <h3 class="text-lg font-black text-slate-900 uppercase tracking-wider">Growth Summary</h3>

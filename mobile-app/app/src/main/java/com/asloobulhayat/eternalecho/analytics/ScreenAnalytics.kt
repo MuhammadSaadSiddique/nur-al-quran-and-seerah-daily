@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Bundle
 import androidx.navigation3.runtime.NavKey
 import com.asloobulhayat.eternalecho.AuthRoute
+import com.asloobulhayat.eternalecho.BookPdfReaderRoute
+import com.asloobulhayat.eternalecho.BooksRoute
 import com.asloobulhayat.eternalecho.DuaDetailRoute
 import com.asloobulhayat.eternalecho.DuasRoute
 import com.asloobulhayat.eternalecho.InsightQuizRoute
@@ -56,6 +58,8 @@ object ScreenAnalytics {
                 ),
             )
             is AuthRoute -> log(context, "Auth", "AuthScreen")
+            is BooksRoute -> log(context, "Books", "BooksScreen")
+            is BookPdfReaderRoute -> log(context, "Book Reader", "BookPdfReaderScreen")
             is InsightQuizRoute -> log(
                 context,
                 "Insight Quiz",
@@ -87,6 +91,7 @@ object ScreenAnalytics {
         3 -> "History" to "HistoryTab"
         1 -> "Rank" to "LeaderboardTab"
         4 -> "Duas" to "DuasTab"
+        6 -> "Books" to "BooksTab"
         else -> "Home" to "MainScreen"
     }
 

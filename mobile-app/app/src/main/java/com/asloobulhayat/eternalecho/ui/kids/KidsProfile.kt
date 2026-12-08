@@ -45,15 +45,22 @@ object KidsProfileStore {
     /** The switched child account already has a name, so games do not ask for it again. */
     fun forAccount(context: Context, accountName: String): KidsProfile {
         val name = accountName.trim().ifBlank { "Child" }
+        val storedAge = SecurePreferences.getInstance(context).getInt("child_age", 0).takeIf { it in 4..16 }
         val existing = read(context)
-        if (existing != null && existing.name.equals(name, ignoreCase = true)) return existing
+        if (existing != null && existing.name.equals(name, ignoreCase = true) && existing.token.length == 48) {
+            val years = storedAge ?: existing.age
+            if (years == existing.age) return existing
+            val updated = existing.copy(age = years)
+            save(context, updated)
+            return updated
+        }
         val profile = KidsProfile(
-            id = existing?.id ?: 0L,
-            token = existing?.token.orEmpty(),
+            id = 0L,
+            token = "",
             name = name,
-            age = existing?.age ?: 7,
-            className = existing?.className?.ifBlank { "Family" } ?: "Family",
-            classLabel = existing?.classLabel?.ifBlank { "Family" } ?: "Family",
+            age = storedAge ?: existing?.age?.takeIf { it in 4..16 } ?: 8,
+            className = "Family",
+            classLabel = "Family",
         )
         save(context, profile)
         return profile

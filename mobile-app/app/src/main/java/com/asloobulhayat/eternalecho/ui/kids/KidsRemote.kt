@@ -101,6 +101,7 @@ object KidsRemote {
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
+            ApiClient.applyVersionHeaders(this)
         }
         connection.outputStream.use { it.write(body.toString().toByteArray()) }
         return read(connection)
@@ -112,6 +113,7 @@ object KidsRemote {
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
+            ApiClient.applyVersionHeaders(this)
         }
         return read(connection)
     }
@@ -121,6 +123,9 @@ object KidsRemote {
         val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
         val json = JSONObject(text.ifBlank { "{}" })
         if (connection.responseCode !in 200..299) {
+            if (connection.responseCode == 426 || json.optBoolean("force_update")) {
+                com.asloobulhayat.eternalecho.data.AppUpdateChecker.rememberForceFromResponse(text)
+            }
             val message = json.optString("message").ifBlank { "The kids leaderboard could not be reached." }
             throw IllegalStateException(message)
         }

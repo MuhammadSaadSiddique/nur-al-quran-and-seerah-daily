@@ -49,8 +49,6 @@ class EternalEchoMessagingService : FirebaseMessagingService() {
     }
 
     companion object {
-        private const val APP_VERSION = "2.0"
-
         fun registerCurrentFcmToken(context: Context) {
             try {
                 FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
@@ -79,11 +77,12 @@ class EternalEchoMessagingService : FirebaseMessagingService() {
                     val prefs = SecurePreferences.getInstance(appContext)
                     val userId = prefs.getInt("user_id", -1).takeIf { it > 0 }
                     val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+                    com.asloobulhayat.eternalecho.data.AppVersion.bind(appContext)
 
                     ApiClient.registerDeviceToken(
                         token = token,
                         deviceName = deviceName.ifBlank { "Android Device" },
-                        appVersion = APP_VERSION,
+                        appVersion = com.asloobulhayat.eternalecho.data.AppVersion.versionName.ifBlank { "unknown" },
                         userId = userId
                     )
                 } catch (e: Exception) {

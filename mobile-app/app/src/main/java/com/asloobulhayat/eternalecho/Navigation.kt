@@ -32,6 +32,7 @@ import com.asloobulhayat.eternalecho.ui.books.BookPdfReaderScreen
 import com.asloobulhayat.eternalecho.ui.books.BooksScreen
 import com.asloobulhayat.eternalecho.ui.lectures.LecturesScreen
 import com.asloobulhayat.eternalecho.ui.search.WordSearchScreen
+import com.asloobulhayat.eternalecho.ui.update.AppUpdateHost
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -458,6 +459,7 @@ fun MainNavigation(
       },
     )
   }
+  AppUpdateHost()
 }
 
 private fun androidx.navigation3.runtime.NavKey?.allowedDuringKids(): Boolean {

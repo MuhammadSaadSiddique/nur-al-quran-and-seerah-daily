@@ -181,6 +181,7 @@ object KidsFajrRemote {
             val token = ApiClient.authToken?.trim().orEmpty()
             if (token.isNotEmpty()) setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
+            ApiClient.applyVersionHeaders(this)
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", contentType)
@@ -193,6 +194,9 @@ object KidsFajrRemote {
             ?.use { it.readText() }
             .orEmpty()
         if (code !in 200..299) {
+            if (code == 426) {
+                com.asloobulhayat.eternalecho.data.AppUpdateChecker.rememberForceFromResponse(text)
+            }
             throw IllegalStateException(errorMessage(text) ?: "Kids of Fajr could not be reached.")
         }
         return if (text.isBlank()) JSONObject() else JSONObject(text)

@@ -24,6 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CloudflareCacheHeaders::class,
             \App\Http\Middleware\RestrictChildToKidsGames::class,
         ]);
+        $middleware->api(append: [
+            \App\Http\Middleware\EnsureSupportedMobileApp::class,
+        ]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\IsAdmin::class,
             'adult' => \App\Http\Middleware\EnsureAdultAccount::class,

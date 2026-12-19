@@ -17,6 +17,12 @@ object ApiClient {
     @Volatile
     var authToken: String? = null
 
+    @Volatile
+    var appVersionCode: Int = 0
+
+    @Volatile
+    var appVersionName: String = ""
+
 
 
     const val Doamin_BASE_URL = "https://theeternalecho.asloobulhayat.com"//"http://192.168.1.80:8000/api/v2"//
@@ -24,6 +30,12 @@ object ApiClient {
     val BASE_URL: String
         get() = "$Doamin_BASE_URL/api/v1/mobile.php"
     const val V2_BASE_URL = "$Doamin_BASE_URL/api/v2"
+
+    fun mobileApiUrl(v2Root: String = V2_BASE_URL): String {
+        val root = v2Root.trim().trimEnd('/')
+        val host = if (root.endsWith("/api/v2")) root.removeSuffix("/api/v2") else root
+        return "$host/api/v1/mobile.php"
+    }
 
 
     const val ACCOUNT_DELETE_URL: String = "https://theeternalecho.asloobulhayat.com/delete-account"
@@ -65,6 +77,7 @@ object ApiClient {
             conn.connectTimeout = timeoutMs
             conn.readTimeout = timeoutMs
             conn.setRequestProperty("Accept", "application/json")
+            applyVersionHeaders(conn)
             if (sendAuth) {
                 applyAuthHeader(conn)
             }
@@ -93,6 +106,7 @@ object ApiClient {
                 response
             } else {
                 android.util.Log.e("ApiClient", "Server response code: $responseCode")
+                throwIfAppUpdateRequired(responseCode, response)
                 val serverMsg = try {
                     val jsonObj = JSONObject(response)
                     jsonObj.optString("message").takeIf { it.isNotBlank() }
@@ -118,10 +132,41 @@ object ApiClient {
     }
 
     private fun applyAuthHeader(conn: HttpURLConnection) {
+        applyVersionHeaders(conn)
         val token = authToken?.trim().orEmpty()
         if (token.isNotEmpty()) {
             conn.setRequestProperty("Authorization", "Bearer $token")
         }
+    }
+
+    fun applyVersionHeaders(conn: HttpURLConnection) {
+        if (appVersionCode > 0) {
+            conn.setRequestProperty("X-App-Version-Code", appVersionCode.toString())
+        }
+        if (appVersionName.isNotBlank()) {
+            conn.setRequestProperty("X-App-Version-Name", appVersionName)
+        }
+    }
+
+    private fun throwIfAppUpdateRequired(responseCode: Int, response: String) {
+        val force = responseCode == 426 || try {
+            val json = JSONObject(response)
+            json.optBoolean("force_update") || json.optJSONObject("data")?.optBoolean("force_update") == true
+        } catch (_: Exception) {
+            false
+        }
+        if (force) {
+            AppUpdateChecker.rememberForceFromResponse(response)
+        }
+    }
+
+    suspend fun fetchAppUpdate(versionCode: Int, versionName: String): AppUpdateInfo {
+        val encodedName = URLEncoder.encode(versionName, "UTF-8")
+        val jsonStr = makeGetRequest(
+            "$BASE_URL?action=app_update&version_code=$versionCode&version_name=$encodedName",
+            sendAuth = false
+        )
+        return AppUpdateParser.parse(JSONObject(jsonStr), versionCode, versionName)
     }
 
     suspend fun fetchSurahs(): List<Surah> {
@@ -1007,6 +1052,7 @@ object ApiClient {
                 response
             } else {
                 android.util.Log.e("ApiClient", "Server response code: $responseCode")
+                throwIfAppUpdateRequired(responseCode, response)
                 val serverMsg = try {
                     val jsonObj = JSONObject(response)
                     jsonObj.optString("message").takeIf { it.isNotBlank() }
@@ -2070,6 +2116,7 @@ object ApiClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throwIfAppUpdateRequired(code, err)
                 val message = try {
                     JSONObject(err).optString("message")
                 } catch (_: Exception) {
@@ -2279,6 +2326,7 @@ object ApiClient {
             if (responseCode in 200..299) {
                 response
             } else {
+                throwIfAppUpdateRequired(responseCode, response)
                 val serverMsg = try {
                     val errorJson = JSONObject(response)
                     val existingId = errorJson.optJSONObject("data")?.optInt("book_id") ?: 0

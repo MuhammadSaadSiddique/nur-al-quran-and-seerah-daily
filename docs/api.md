@@ -9,6 +9,7 @@ This document describes the API endpoints available for retrieving and submittin
 2. [Authentication](#authentication)
 3. [Endpoints](#endpoints)
    - [Get Auth Token (`POST /api/token`)](#1-get-auth-token-post-apitoken)
+   - [Check App Update (`GET /api/app-update`)](#2-check-app-update-get-apiapp-update)
    - [Retrieve Research Content (`GET /api/research`)](#2-retrieve-research-content-getapiresearch)
    - [Submit Research Content (`POST /api/research`)](#3-submit-research-content-postapiresearch)
    - [Bulk Question Upload (`POST /api/upload-questions`)](#4-bulk-question-upload-postapiupload-questions)
@@ -107,7 +108,39 @@ curl -X POST http://localhost:8000/api/token \
 
 ---
 
-### 2. Retrieve Research Content (`GET /api/research`)
+### 2. Check App Update (`GET /api/app-update`)
+
+Public version check used by the Android app. The same payload is available from `GET /api/v1/mobile.php?action=app_update`.
+
+* **Method**: `GET`
+* **Path**: `/api/app-update`
+* **Authentication**: None
+* **Optional client version**: `version_code` / `version_name` query params, or `X-App-Version-Code` / `X-App-Version-Name` headers.
+
+When `ANDROID_MIN_VERSION_CODE` is raised, API requests that send an older `X-App-Version-Code` receive **HTTP 426** with `force_update: true`.
+
+*Example:* `GET /api/app-update?version_code=11&version_name=3.4`
+
+```json
+{
+  "status": "success",
+  "data": {
+    "update_available": true,
+    "force_update": false,
+    "latest_version_code": 12,
+    "latest_version_name": "3.5",
+    "min_version_code": 1,
+    "current_version_code": 11,
+    "current_version_name": "3.4",
+    "store_url": "https://play.google.com/store/apps/details?id=com.asloobulhayat.eternalecho",
+    "message": "A new version of The Eternal Echo is available. Update to keep quizzes, duas, and other features working."
+  }
+}
+```
+
+---
+
+### 3. Retrieve Research Content (`GET /api/research`)
 
 Retrieve a paginated list of Quranic Lens Analyses (research entries).
 

@@ -15,7 +15,7 @@ if ($requestOrigin !== '') {
         $allowOrigin = in_array('*', $corsOrigins, true) ? '*' : $requestOrigin;
         @header('Access-Control-Allow-Origin: ' . $allowOrigin);
         @header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-        @header('Access-Control-Allow-Headers: Authorization, Content-Type, Accept');
+        @header('Access-Control-Allow-Headers: Authorization, Content-Type, Accept, X-App-Version-Code, X-App-Version-Name');
         @header('Vary: Origin');
     }
 }
@@ -470,6 +470,15 @@ try {
 
     $action = isset($requestData['action']) ? trim((string)$requestData['action']) : '';
 
+    $appUpdates = app(\App\Services\AppUpdateService::class);
+    $clientVersionCode = $appUpdates->clientVersionCodeFromMobileRequest($requestData);
+    $clientVersionName = $appUpdates->clientVersionNameFromMobileRequest($requestData);
+    if ($action !== 'app_update' && $appUpdates->shouldBlockApi($clientVersionCode)) {
+        http_response_code(426);
+        echo json_encode($appUpdates->blockedPayload($clientVersionCode, $clientVersionName));
+        exit;
+    }
+
     $authRequiredActions = [
         'add_mosque',
         'update_mosque_times',
@@ -509,6 +518,13 @@ try {
     }
 
     switch ($action) {
+        case 'app_update':
+            echo json_encode([
+                'status' => 'success',
+                'data' => $appUpdates->status($clientVersionCode, $clientVersionName),
+            ]);
+            break;
+
         case 'surahs':
             $stmt = $pdo->query("SELECT id, number, name_arabic, name_transliteration, {$nameEnglishCol} as name_translated, {$revelationCol} as revelation_place, {$verseCountCol} as verses_count FROM surahs ORDER BY number ASC");
             $surahs = $stmt->fetchAll();

@@ -9,6 +9,12 @@ Route::middleware([ApiSecureToken::class, 'throttle:60,1'])->group(function () {
     Route::post('/upload-questions', [BulkQuestionController::class, 'store']);
 });
 
+// Public app-update check. Always reachable so outdated installs can learn they must update.
+Route::get('/app-update', [\App\Http\Controllers\Api\AppUpdateController::class, 'show'])
+    ->middleware('throttle:60,1');
+Route::get('/v1/app-update', [\App\Http\Controllers\Api\AppUpdateController::class, 'show'])
+    ->middleware('throttle:60,1');
+
 // Public token issuance
 Route::post('/token', [ResearchApiController::class, 'token'])->middleware('throttle:10,1');
 

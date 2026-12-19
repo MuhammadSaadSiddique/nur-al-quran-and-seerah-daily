@@ -55,6 +55,7 @@
 * **Surah & Connection Viewer**: Read through all 114 Surahs and query structural connection data (Science, Seerah, Hadith, History, Scripture) on any verse dynamically.
 * **Theme-Based Quizzing**: Request custom quizzes by theme and difficulty, directly updating the global database.
 * **Live Leaderboards**: View global scores and rank on mobile.
+* **App Update Check**: On launch, the app asks the server whether a newer Play Store build is required. If the installed `versionCode` is below `ANDROID_MIN_VERSION_CODE`, the user is prompted to update because older APIs may no longer work.
 
 ---
 

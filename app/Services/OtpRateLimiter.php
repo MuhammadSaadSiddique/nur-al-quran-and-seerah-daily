@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Cache;
 
 class OtpRateLimiter
 {
+    public const RESEND_COOLDOWN_SECONDS = 60;
+
     public static function tooManyRequests(string $email, string $action = 'request'): bool
     {
         $email = strtolower(trim($email));
@@ -63,5 +65,29 @@ class OtpRateLimiter
     {
         $email = strtolower(trim($email));
         Cache::forget("otp:verify:email:{$email}");
+    }
+
+    public static function startResendCooldown(string $email, int $seconds = self::RESEND_COOLDOWN_SECONDS): void
+    {
+        $email = strtolower(trim($email));
+        $expiresAt = now()->timestamp + max(1, $seconds);
+        Cache::put("otp:resend_cooldown:{$email}", $expiresAt, max(1, $seconds));
+    }
+
+    public static function resendCooldownRemaining(string $email): int
+    {
+        $email = strtolower(trim($email));
+        $expiresAt = Cache::get("otp:resend_cooldown:{$email}");
+        if (! is_numeric($expiresAt)) {
+            return 0;
+        }
+
+        return max(0, (int) $expiresAt - now()->timestamp);
+    }
+
+    public static function clearResendCooldown(string $email): void
+    {
+        $email = strtolower(trim($email));
+        Cache::forget("otp:resend_cooldown:{$email}");
     }
 }

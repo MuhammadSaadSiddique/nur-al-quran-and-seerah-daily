@@ -43,11 +43,14 @@ import com.asloobulhayat.eternalecho.data.Connection
 import com.asloobulhayat.eternalecho.data.ConnectionsData
 import com.asloobulhayat.eternalecho.data.DefaultDataRepository
 import com.asloobulhayat.eternalecho.data.LastReadStore
+import com.asloobulhayat.eternalecho.data.LectureItem
 import com.asloobulhayat.eternalecho.data.ResearchContribution
 import com.asloobulhayat.eternalecho.data.Verse
 import com.asloobulhayat.eternalecho.data.VerseTranslation
 import com.asloobulhayat.eternalecho.security.SecurePreferences
 import com.asloobulhayat.eternalecho.theme.EternalEchoMobileTheme
+import com.asloobulhayat.eternalecho.ui.lectures.LectureWatchScreen
+import com.asloobulhayat.eternalecho.ui.lectures.LinkedLectureCard
 import com.asloobulhayat.eternalecho.ui.research.ContributeResearchBottomSheet
 import com.asloobulhayat.eternalecho.ui.research.ContributionCard
 import com.asloobulhayat.eternalecho.ui.research.VerificationDialog
@@ -61,6 +64,7 @@ fun SurahScreen(
     surahNumber: Int,
     initialVerseNumber: Int? = null,
     onBackClick: () -> Unit,
+    onAuthClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SurahScreenViewModel = viewModel(key = "surah_$surahNumber") { SurahScreenViewModel(surahNumber, DefaultDataRepository()) }
 ) {
@@ -88,6 +92,7 @@ fun SurahScreen(
                 surahNumber = surahNumber,
                 initialVerseNumber = initialVerseNumber,
                 recordOpenPosition = true,
+                onAuthClick = onAuthClick,
                 modifier = modifier
                     .fillMaxSize()
                     .padding(paddingValues),
@@ -104,6 +109,7 @@ fun SurahReaderContent(
     initialVerseNumber: Int? = null,
     // Full-screen opens count as reading right away; the tablet preview pane only once the reader scrolls.
     recordOpenPosition: Boolean = false,
+    onAuthClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SurahScreenViewModel = viewModel(key = "surah_$surahNumber") { SurahScreenViewModel(surahNumber, DefaultDataRepository()) }
 ) {
@@ -112,6 +118,7 @@ fun SurahReaderContent(
     val translationsLoading by viewModel.translationsLoading.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val prefs = remember { SecurePreferences.getInstance(context) }
+    val isLoggedIn = prefs.getInt("user_id", -1) > 0 && !prefs.getString("api_token", null).isNullOrBlank()
     var selectedEditionId by remember {
         mutableStateOf(prefs.getString("quran_translation_id", "en.sahih") ?: "en.sahih")
     }
@@ -213,7 +220,9 @@ fun SurahReaderContent(
                                 onOpenCategory = { category ->
                                     activeVerseNumber = verse.verseNumber
                                     initialCategory = category
-                                    viewModel.loadConnections(verse.verseNumber)
+                                    if (isLoggedIn) {
+                                        viewModel.loadConnections(verse.verseNumber)
+                                    }
                                 }
                             )
                         }
@@ -232,16 +241,24 @@ fun SurahReaderContent(
                         totalVerses = totalVerses,
                         connectionsState = connectionsState,
                         initialCategory = initialCategory,
+                        isLoggedIn = isLoggedIn,
+                        onAuthClick = onAuthClick,
                         onDismiss = {
                             activeVerseNumber = null
                             viewModel.clearConnections()
                         },
                         onNavigateVerse = { targetVerse ->
                             activeVerseNumber = targetVerse
-                            viewModel.loadConnections(targetVerse)
+                            if (isLoggedIn) {
+                                viewModel.loadConnections(targetVerse)
+                            }
                         },
                         onRetry = {
-                            viewModel.loadConnections(activeVerseNumber!!)
+                            if (isLoggedIn) {
+                                viewModel.loadConnections(activeVerseNumber!!)
+                            } else {
+                                onAuthClick()
+                            }
                         }
                     )
                 }
@@ -541,6 +558,8 @@ fun QuranicLinkageBottomSheet(
     selectedEditionId: String = "en.sahih",
     connectionsState: ConnectionsUiState,
     initialCategory: String,
+    isLoggedIn: Boolean = false,
+    onAuthClick: () -> Unit = {},
     onDismiss: () -> Unit,
     onNavigateVerse: (Int) -> Unit,
     onRetry: () -> Unit,
@@ -554,7 +573,6 @@ fun QuranicLinkageBottomSheet(
     val userId = remember { prefs.getInt("user_id", -1) }
     val userName = remember { prefs.getString("user_name", "") ?: "" }
     val userEmail = remember { prefs.getString("user_email", "") ?: "" }
-    val isLoggedIn = userId > 0
     val canContribute = !com.asloobulhayat.eternalecho.ui.kids.KidsLock.active(sheetContext)
     val repository = remember { DefaultDataRepository() }
     var websiteTranslations by remember(surahNumber, verseNumber) {
@@ -598,6 +616,8 @@ fun QuranicLinkageBottomSheet(
     var selectedItemForVerify by remember { mutableStateOf<ResearchContribution?>(null) }
     var surahContributions by remember { mutableStateOf<List<ResearchContribution>>(emptyList()) }
     var surahPendingContributions by remember { mutableStateOf<List<ResearchContribution>>(emptyList()) }
+    var linkedLectures by remember { mutableStateOf<List<LectureItem>>(emptyList()) }
+    var selectedLecture by remember { mutableStateOf<LectureItem?>(null) }
 
     fun loadSurahResearch() {
         scope.launch {
@@ -609,6 +629,11 @@ fun QuranicLinkageBottomSheet(
                     search = searchQuery,
                     page = 1,
                     userId = if (isLoggedIn) userId else null
+                )
+                linkedLectures = repository.getLinkedLectures(
+                    surahNumber = surahNumber,
+                    verseNumber = verseNumber,
+                    query = searchQuery
                 )
                 if (isLoggedIn) {
                     surahPendingContributions = repository.getResearchContributions(
@@ -812,6 +837,32 @@ fun QuranicLinkageBottomSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
 
+            if (!isLoggedIn) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Create an account to read the full verse data",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Word-by-word analysis, Tafsir, Hadith, Seerah, science, history, and scripture connections open after you create a free account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(onClick = onAuthClick) {
+                        Text("Create account or sign in", fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
             // Body Content based on connectionsState
             when (connectionsState) {
                 is ConnectionsUiState.Loading -> {
@@ -868,11 +919,12 @@ fun QuranicLinkageBottomSheet(
                 is ConnectionsUiState.Success -> {
                     val data = connectionsState.data
                     val videosForSurah = surahContributions.filter { it.category == "video" }
-                    val totalCount = data.science.size + data.seerah.size + data.hadith.size + data.history.size + data.scripture.size + videosForSurah.size
+                    val videoCount = videosForSurah.size + linkedLectures.size
+                    val totalCount = data.science.size + data.seerah.size + data.hadith.size + data.history.size + data.scripture.size + videoCount
 
                     val filterCategories = buildList {
                         add(CategoryFilterItem("all", "All", totalCount, "🌐"))
-                        add(CategoryFilterItem("video", "Videos", videosForSurah.size, "🎬"))
+                        add(CategoryFilterItem("video", "Videos", videoCount, "🎬"))
                         add(CategoryFilterItem("science", "Science", data.science.size, "🔬"))
                         add(CategoryFilterItem("seerah", "Seerah", data.seerah.size, "🕌"))
                         add(CategoryFilterItem("hadith", "Hadith", data.hadith.size, "📚"))
@@ -957,7 +1009,15 @@ fun QuranicLinkageBottomSheet(
 
                     if (selectedCategory == "video" || selectedCategory == "pending") {
                         val listToShow = if (selectedCategory == "pending") surahPendingContributions else videosForSurah
-                        if (listToShow.isEmpty()) {
+                        val lecturesToShow = if (selectedCategory == "video") linkedLectures else emptyList()
+                        val watchingLecture = selectedLecture
+                        if (watchingLecture != null) {
+                            LectureWatchScreen(
+                                lecture = watchingLecture,
+                                onBack = { selectedLecture = null },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else if (listToShow.isEmpty() && lecturesToShow.isEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -991,6 +1051,12 @@ fun QuranicLinkageBottomSheet(
                                 contentPadding = PaddingValues(vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                items(lecturesToShow, key = { "lecture-${it.id}" }) { lecture ->
+                                    LinkedLectureCard(
+                                        lecture = lecture,
+                                        onWatch = { selectedLecture = lecture }
+                                    )
+                                }
                                 items(listToShow, key = { it.id }) { item ->
                                     ContributionCard(
                                         item = item,
@@ -1106,6 +1172,7 @@ fun QuranicLinkageBottomSheet(
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
+            }
             }
         }
 

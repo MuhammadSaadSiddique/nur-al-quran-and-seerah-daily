@@ -309,7 +309,8 @@ data class Dua(
     val hadithReference: String? = null,
     val hadithBook: String? = null,
     val hadithNumber: String? = null,
-    val hadithGrading: String? = null
+    val hadithGrading: String? = null,
+    val requiresLogin: Boolean = false
 )
 
 @Serializable
@@ -409,7 +410,50 @@ data class UserProfileStats(
     val streak: StreakData = StreakData(),
     val engagement: DailyEngagement? = null,
     val difficulty: DifficultyStatsGroup = DifficultyStatsGroup(),
-    val hasPassword: Boolean = false
+    val hasPassword: Boolean = false,
+    val affiliateCode: String = "",
+    val affiliateUrl: String = ""
+)
+
+data class CompetitionRank(
+    val rank: Int,
+    val userId: Int,
+    val name: String,
+    val points: Int
+)
+
+data class CompetitionProgress(
+    val points: Int = 0,
+    val streakDays: Int = 0,
+    val unlockPoints: Int = 250,
+    val unlockStreakDays: Int = 7,
+    val unlocked: Boolean = false,
+    val rewardTitle: String = "",
+    val rewardReady: Boolean = false,
+    val rewardUrl: String? = null,
+    val promoCode: String? = null
+)
+
+data class CompetitionScoringItem(
+    val key: String,
+    val action: String,
+    val points: String
+)
+
+data class CompetitionSnapshot(
+    val slug: String,
+    val title: String,
+    val season: String,
+    val status: String,
+    val startsAt: String,
+    val endsAt: String,
+    val isLive: Boolean,
+    val isUpcoming: Boolean,
+    val rank: Int = 0,
+    val progress: CompetitionProgress = CompetitionProgress(),
+    val leaderboard: List<CompetitionRank> = emptyList(),
+    val scoring: List<CompetitionScoringItem> = emptyList(),
+    val scoringNote: String = ""
 )
 
 data class CircleSummary(
@@ -443,6 +487,36 @@ data class ChildSession(
     val userId: Int,
     val name: String,
     val age: Int = 0
+)
+
+data class LectureSpeakerSummary(
+    val id: Int,
+    val name: String,
+    val slug: String,
+    val language: String,
+    val role: String,
+    val lectureCount: Int
+)
+
+data class LectureItem(
+    val id: Int,
+    val title: String,
+    val slug: String,
+    val description: String,
+    val topic: String,
+    val topicLabel: String,
+    val language: String,
+    val languageLabel: String,
+    val youtubeId: String,
+    val youtubeUrl: String,
+    val embedUrl: String,
+    val thumbnailUrl: String,
+    val channelName: String,
+    val speakerName: String,
+    val speakerSlug: String,
+    val surahNumber: Int? = null,
+    val verseNumber: Int? = null,
+    val scopeLabel: String = ""
 )
 
 data class CatalogBook(

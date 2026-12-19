@@ -206,6 +206,15 @@
 
             {{-- Channel Selector Tabs --}}
             <div class="flex flex-wrap gap-2">
+                {{-- Bank details parked until they can be added again.
+                <button type="button" 
+                        @click="activeTab = 'bank'"
+                        :class="activeTab === 'bank' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5">
+                    <span>🏦</span>
+                    <span>Bank Transfer</span>
+                </button>
+                --}}
                 <!--<button type="button" 
                         @click="activeTab = 'online'"
                         :class="activeTab === 'online' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
@@ -229,6 +238,88 @@
                 </button>-->
             </div>
         </div>
+
+        {{-- TAB 1: BANK TRANSFER — commented until bank details can be added again.
+        <div x-show="activeTab === 'bank'" x-transition class="space-y-4">
+            <div class="p-4 bg-emerald-50/60 border border-emerald-100 rounded-2xl flex items-start space-x-3 text-xs text-emerald-900">
+                <span class="text-base">ℹ️</span>
+                <p>
+                    Direct bank wire transfers allow 100% of your funds to reach the project with zero third-party gateway deductions. 
+                    Copy any detail below with one click:
+                </p>
+            </div>
+
+            <!-- EDIT PAYMENT DETAILS HERE: Direct Bank Transfer Details -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Account Title -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Account Title</span>
+                        <span class="text-sm font-bold text-slate-800">Muhammad Saad Siddique</span>
+                    </div>
+                    <button type="button" @click="copyText('The Eternal Echo / Asloob ul Hayat', 'Account Title copied!')" class="p-2 hover:bg-white rounded-xl text-slate-500 hover:text-emerald-600 transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+
+                <!-- Bank Name -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Bank Name</span>
+                        <span class="text-sm font-bold text-slate-800">Meezan Bank Limited (Islamic Banking)</span>
+                    </div>
+                    <button type="button" @click="copyText('Meezan Bank Limited', 'Bank Name copied!')" class="p-2 hover:bg-white rounded-xl text-slate-500 hover:text-emerald-600 transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+
+                <!-- IBAN -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block">IBAN Number</span>
+                        <span class="text-sm font-mono font-bold text-slate-900 tracking-wider">click to Copy</span>
+                    </div>
+                    <button type="button" @click="copyText('PK66MEZN0008010113847096', 'IBAN copied!')" class="p-2 hover:bg-white rounded-xl text-slate-500 hover:text-emerald-600 transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+
+                <!-- Account Number
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Account Number</span>
+                        <span class="text-sm font-mono font-bold text-slate-900">0101010101010101</span>
+                    </div>
+                    <button type="button" @click="copyText('0101010101010101', 'Account Number copied!')" class="p-2 hover:bg-white rounded-xl text-slate-500 hover:text-emerald-600 transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+
+                <!-- SWIFT / BIC -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block">SWIFT / BIC (International)</span>
+                        <span class="text-sm font-mono font-bold text-slate-900">MEZNPKKA</span>
+                    </div>
+                    <button type="button" @click="copyText('MEZNPKKA', 'SWIFT code copied!')" class="p-2 hover:bg-white rounded-xl text-slate-500 hover:text-emerald-600 transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+
+                <!-- Branch Code -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider block">Branch Code / Routing</span>
+                        <span class="text-sm font-bold text-slate-800">Main Islamic Branch (0101)</span>
+                    </div>
+                    <button type="button" @click="copyText('0101', 'Branch code copied!')" class="p-2 hover:bg-white rounded-xl text-slate-500 hover:text-emerald-600 transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+                -->
+            </div>
+        </div>
+        --}}
 
         <!--{{-- TAB 2: ONLINE / CARD / PAYPAL --}}
         <div x-show="activeTab === 'online'" x-transition class="space-y-6">
@@ -290,7 +381,7 @@
             <div class="p-4 bg-emerald-50/60 border border-emerald-100 rounded-2xl flex items-start space-x-3 text-xs text-emerald-900">
                 <span class="text-base">📱</span>
                 <p>
-                    Send instant zero-fee support directly through your mobile wallet apps (EasyPaisa, JazzCash, Raast, Zelle, Venmo):
+                    Send instant zero-fee support directly through your mobile wallet apps (EasyPaisa, JazzCash, Raast):
                 </p>
             </div>
 
@@ -389,6 +480,7 @@
                     </button>
                 </div>
             </div>
+        </div>
     </div>
 
     {{-- Recent Verified Community Supporters Wall --}}
@@ -489,14 +581,16 @@
                         <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Payment Method</label>
                         <select name="payment_method" class="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500">
                             <option value="whop">Whop (Card / Online)</option>
-                            <option value="paypal">PayPal</option>
-                            <option value="stripe">Credit / Debit Card</option>
                             <option value="easypaisa">EasyPaisa</option>
                             <option value="jazzcash">JazzCash</option>
                             <option value="raast">Raast Instant</option>
+                            {{-- Extra payment methods parked until they can be added again.
+                            <option value="paypal">PayPal</option>
+                            <option value="stripe">Credit / Debit Card</option>
                             <option value="wise">Wise / Zelle</option>
                             <option value="crypto">Cryptocurrency</option>
                             <option value="other">Other Channel</option>
+                            --}}
                         </select>
                     </div>
                 </div>

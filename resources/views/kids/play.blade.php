@@ -80,6 +80,23 @@
                     <p class="text-4xl font-black text-[#10B981]" x-text="formatTime(elapsedMs)"></p>
                     <p class="text-sm font-bold text-[#A3C7B9]" x-show="player" x-text="player.name + ' · age ' + player.age + ' · ' + player.class_label"></p>
                     <p class="text-sm font-bold text-[#FBBF24]" x-show="rankText" x-text="rankText"></p>
+                    <div x-show="boardRows.length" class="text-left space-y-2 pt-2">
+                        <p class="text-center text-sm font-black text-[#E6F5EE]">Fastest times</p>
+                        <template x-for="row in boardRows" :key="row.player_id + '-' + row.rank">
+                            <div class="flex items-center gap-3 rounded-2xl px-3 py-2"
+                                :class="player && row.player_id === player.id ? 'bg-[#084B38]' : 'bg-[#051B14]'">
+                                <span class="w-6 font-black text-[#10B981]" x-text="row.rank"></span>
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-black text-[#E6F5EE] truncate" x-text="row.name"></p>
+                                    <p class="text-xs text-[#A3C7B9]" x-text="row.class_label"></p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[#FBBF24] font-black" x-text="'★'.repeat(row.stars)"></p>
+                                    <p class="font-black text-[#E6F5EE]" x-text="formatTime(row.time_ms)"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
                     <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
                         <button type="button" @click="downloadCard()" class="px-5 py-3 rounded-2xl border border-[#245D4B] font-black text-[#E6F5EE]">Save picture</button>
                         <button type="button" @click="shareCard()" class="px-5 py-3 rounded-2xl bg-[#FBBF24] text-[#451A03] font-black">Share</button>
@@ -226,5 +243,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/kids-games.js') }}?v=8"></script>
+    <script src="{{ asset('js/kids-games.js') }}?v=9"></script>
 @endpush

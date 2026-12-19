@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -21,12 +22,27 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,14 +70,16 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asloobulhayat.eternalecho.theme.ArabicVerseFont
 import com.asloobulhayat.eternalecho.theme.DarkGreenBackground
-import com.asloobulhayat.eternalecho.theme.ThemeManager
 import com.asloobulhayat.eternalecho.theme.ThemeSettingDialog
+import com.asloobulhayat.eternalecho.util.ShareHelper
 import com.asloobulhayat.eternalecho.ui.components.FadeSlideIn
 import com.asloobulhayat.eternalecho.ui.components.PressableScale
 import com.asloobulhayat.eternalecho.ui.search.WORD_SEARCH_SUGGESTIONS
@@ -213,16 +231,21 @@ fun HomeScreen(
     onDeepDiveClick: () -> Unit = {},
     onReadDuasClick: () -> Unit = {},
     onSalahClick: () -> Unit = {},
+    onRemindersClick: () -> Unit = {},
     onKidsClick: () -> Unit = {},
-    onSurveyClick: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onSurveyClick: (() -> Unit)? = null,
     onReflectClick: () -> Unit = {},
     onReadingProgressClick: () -> Unit = {},
-    onWordSearch: (String) -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onWordSearch: (String) -> Unit = {},
     onBooksClick: () -> Unit = {},
+    onLecturesClick: () -> Unit = {},
+    onCompetitionClick: () -> Unit = {},
     onClaimStreakClick: () -> Unit = {},
     onEngagementActivityClick: (String) -> Unit = {},
-    onThemeSettingsClick: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onThemeSettingsClick: (() -> Unit)? = null,
     onSubmitFeedback: (suspend (rating: Int, category: String, message: String) -> Result<String>)? = null,
+    openFeedbackInitially: Boolean = false,
+    onFeedbackOpened: () -> Unit = {},
     selectedBottomNavIndex: Int = 0,
     onBottomNavSelected: (Int) -> Unit = {},
     showBottomBar: Boolean = true,
@@ -239,6 +262,12 @@ fun HomeScreen(
     var showStreakDialog by remember { mutableStateOf(false) }
     var showLocalThemeDialog by remember { mutableStateOf(false) }
     var showFeedbackSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(openFeedbackInitially) {
+        if (openFeedbackInitially) {
+            showFeedbackSheet = true
+            onFeedbackOpened()
+        }
+    }
 
     val scrollState = rememberScrollState()
 
@@ -350,16 +379,11 @@ fun HomeScreen(
                         streakDays = streakDays,
                         currentJuz = lastRead?.juzNumber,
                         readingProgressPercent = progressPercent,
+                        completedCount = dailyEngagement?.completedCount ?: 0,
+                        habitTotal = dailyEngagement?.total ?: 0,
                         palette = palette,
                         onReadingProgressClick = onReadingProgressClick,
-                        onStreakClick = { showStreakDialog = true },
-                        onThemeClick = {
-                            if (onThemeSettingsClick != null) {
-                                onThemeSettingsClick()
-                            } else {
-                                showLocalThemeDialog = true
-                            }
-                        }
+                        onStreakClick = { showStreakDialog = true }
                     )
                 }
 
@@ -367,86 +391,35 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                FadeSlideIn(delayMillis = 20) {
-                    com.asloobulhayat.eternalecho.ui.salah.SalahHomeCard(
-                        palette = palette,
-                        onClick = onSalahClick
-                    )
-                }
+                CompetitionHomeCard(
+                    palette = palette,
+                    onClick = onCompetitionClick
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                FadeSlideIn(delayMillis = 30) {
-                    com.asloobulhayat.eternalecho.ui.kids.KidsHomeCard(
-                        palette = palette,
-                        onClick = onKidsClick
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
+                com.asloobulhayat.eternalecho.ui.notifications.NotificationPermissionPrompt(
+                    palette = palette
+                )
 
                 FadeSlideIn(delayMillis = 40) {
-                    DailyEngagementChecklistCard(
+                    HomeDashboard(
+                        lastRead = lastRead,
                         engagement = dailyEngagement,
                         palette = palette,
-                        onActivityClick = onEngagementActivityClick
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                FadeSlideIn(delayMillis = 60) {
-                    ContinueReadingCard(
-                        lastRead = lastRead,
-                        palette = palette,
-                        onContinueClick = onReadingProgressClick
-                    )
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-
-                FadeSlideIn(delayMillis = 70) {
-                    com.asloobulhayat.eternalecho.ui.books.BooksHomeCard(onClick = onBooksClick)
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Brings its own bottom spacing and disappears entirely once hidden.
-                FadeSlideIn(delayMillis = 80) {
-                    SurveyHomeCard(palette = palette, onOpen = onSurveyClick)
-                }
-
-                FadeSlideIn(delayMillis = 20) {
-                    HomeWordSearchCard(
-                        palette = palette,
-                        onSearch = onWordSearch
-                    )
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-
-                FadeSlideIn(delayMillis = 120) {
-                    DailyVerseCard(
-                        palette = palette,
-                        onReflectClick = { showReflectionSheet = true }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                FadeSlideIn(delayMillis = 180) {
-                    FeatureCardsGrid(
-                        palette = palette,
+                        onContinueClick = onReadingProgressClick,
+                        onSalahClick = onSalahClick,
+                        onRemindersClick = onRemindersClick,
+                        onReflectClick = { showReflectionSheet = true },
+                        onListenClick = onReflectClick,
+                        onActivityClick = onEngagementActivityClick,
                         onStartQuizClick = onStartQuizClick,
                         onExploreHistoryClick = onExploreHistoryClick,
                         onDeepDiveClick = onDeepDiveClick,
-                        onReadDuasClick = onReadDuasClick
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                FadeSlideIn(delayMillis = 240) {
-                    HomeFeedbackCard(
-                        palette = palette,
-                        onOpenFeedback = { showFeedbackSheet = true }
+                        onReadDuasClick = onReadDuasClick,
+                        onKidsClick = onKidsClick,
+                        onBooksClick = onBooksClick,
+                        onLecturesClick = onLecturesClick
                     )
                 }
 
@@ -455,6 +428,729 @@ fun HomeScreen(
         }
     }
 }
+
+private val DAILY_VERSE_ARABIC = "رَبَّنَا لَا تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا ۚ"
+private val DAILY_VERSE_TRANSLATION = "Our Lord, do not take us to task if we forget or make mistakes."
+private val DAILY_VERSE_REFERENCE = "Surah Al-Baqarah (2:286)"
+private val DAILY_VERSE_KEY = "2:286"
+
+private data class HomeHabitTile(
+    val key: String,
+    val label: String,
+    val icon: ImageVector,
+)
+
+private val HOME_HABITS = listOf(
+    HomeHabitTile("quiz", "Daily Quiz", Icons.Outlined.Chat),
+    HomeHabitTile("insight", "Quran Insight", Icons.AutoMirrored.Filled.MenuBook),
+    HomeHabitTile("dua", "Dua of the Day", Icons.Filled.VolunteerActivism),
+    HomeHabitTile("contribute", "Research", Icons.Filled.Edit),
+    HomeHabitTile("prayer", "Prayer", Icons.Filled.Mosque),
+)
+
+/**
+ * Salah and reading side by side, then devotion, the daily ayah, explore, and community.
+ */
+@Composable
+fun HomeDashboard(
+    lastRead: LastReadPosition?,
+    engagement: DailyEngagement?,
+    palette: HomeThemePalette,
+    onContinueClick: () -> Unit,
+    onSalahClick: () -> Unit,
+    onRemindersClick: () -> Unit,
+    onReflectClick: () -> Unit,
+    onListenClick: () -> Unit,
+    onActivityClick: (String) -> Unit,
+    onStartQuizClick: () -> Unit,
+    onExploreHistoryClick: () -> Unit,
+    onDeepDiveClick: () -> Unit,
+    onReadDuasClick: () -> Unit,
+    onKidsClick: () -> Unit,
+    onBooksClick: () -> Unit,
+    onLecturesClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            com.asloobulhayat.eternalecho.ui.salah.SalahHomeSpotlight(
+                palette = palette,
+                onClick = onSalahClick,
+                modifier = Modifier.weight(1f)
+            )
+            ContinueReadingPanel(
+                lastRead = lastRead,
+                palette = palette,
+                onContinueClick = onContinueClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        HomeRemindersCard(
+            palette = palette,
+            onClick = onRemindersClick
+        )
+        HomeCommunityRow(
+            palette = palette,
+            onKidsClick = onKidsClick,
+            onBooksClick = onBooksClick,
+            onLecturesClick = onLecturesClick
+        )
+        HomeDevotionBoard(
+            engagement = engagement,
+            palette = palette,
+            onActivityClick = onActivityClick
+        )
+        HomeDailyReflectionCard(
+            palette = palette,
+            onReflectClick = onReflectClick,
+            onListenClick = onListenClick
+        )
+        HomeExploreLearn(
+            palette = palette,
+            onStartQuizClick = onStartQuizClick,
+            onExploreHistoryClick = onExploreHistoryClick,
+            onDeepDiveClick = onDeepDiveClick,
+            onReadDuasClick = onReadDuasClick
+        )
+
+    }
+}
+
+@Composable
+fun ContinueReadingPanel(
+    lastRead: LastReadPosition?,
+    palette: HomeThemePalette,
+    onContinueClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val progress = ((lastRead?.juzNumber ?: 0) / 30f).coerceIn(0f, 1f)
+    PressableScale(onClick = onContinueClick, modifier = modifier.testTag("continue_reading_card")) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = palette.cardBg),
+            border = BorderStroke(1.dp, palette.cardBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (lastRead != null) "Continue Reading" else "Start Reading",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                        contentDescription = null,
+                        tint = palette.goldAccent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Text(
+                    text = lastRead?.let { "Surah ${it.surahNumber} · Juz ${it.juzNumber}" }
+                        ?: "Al-Fatihah · Juz 1",
+                    color = palette.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(palette.cardBorder)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(progress)
+                            .background(palette.primaryAccent)
+                    )
+                }
+                Text(
+                    text = lastRead?.let { "Ayah ${it.verseNumber}" } ?: "Juz 1",
+                    color = palette.textMuted,
+                    fontSize = 10.sp
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.primaryButtonBg,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (lastRead != null) "Resume" else "Open",
+                        color = palette.primaryButtonContent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeDevotionBoard(
+    engagement: DailyEngagement?,
+    palette: HomeThemePalette,
+    onActivityClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val doneByKey = engagement?.activities?.associate { it.key to it.done }.orEmpty()
+    val completed = engagement?.completedCount ?: HOME_HABITS.count { doneByKey[it.key] == true }
+    val total = (engagement?.total ?: HOME_HABITS.size).coerceAtLeast(1)
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Today's Devotion",
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "$completed of $total completed",
+                color = palette.primaryAccent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("daily_engagement_card"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HOME_HABITS.forEach { habit ->
+                val done = doneByKey[habit.key] == true
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (done) palette.primaryAccent.copy(alpha = 0.16f) else palette.cardBg)
+                            .border(
+                                width = 1.dp,
+                                color = if (done) palette.primaryAccent.copy(alpha = 0.55f) else palette.cardBorder,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onActivityClick(habit.key) }
+                    ) {
+                        if (done) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.primaryAccent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = palette.primaryButtonContent,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = habit.icon,
+                            contentDescription = habit.label,
+                            tint = if (done) palette.primaryAccent else palette.textMuted,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = habit.label,
+                        color = palette.textSecondary,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeDailyReflectionCard(
+    palette: HomeThemePalette,
+    onReflectClick: () -> Unit,
+    onListenClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, palette.cardBorder),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            palette.primaryAccent.copy(alpha = 0.16f),
+                            palette.cardBg
+                        )
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Bookmark,
+                contentDescription = null,
+                tint = palette.goldAccent,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(18.dp)
+            )
+            Column(modifier = Modifier.fillMaxWidth().padding(end = 20.dp)) {
+                Text(
+                    text = "Daily Reflection",
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = DAILY_VERSE_ARABIC,
+                    color = palette.textPrimary,
+                    fontFamily = ArabicVerseFont,
+                    fontSize = 22.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 36.sp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "\"$DAILY_VERSE_TRANSLATION\" — $DAILY_VERSE_REFERENCE",
+                    color = palette.textSecondary,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HomeActionChip(
+                        label = "Reflect & Journal",
+                        icon = Icons.Filled.Edit,
+                        palette = palette,
+                        onClick = onReflectClick,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .testTag("reflect_button")
+                    )
+                    HomeActionChip(
+                        label = "Listen",
+                        icon = Icons.Filled.Headphones,
+                        palette = palette,
+                        onClick = onListenClick,
+                        modifier = Modifier.weight(0.85f)
+                    )
+                    HomeActionChip(
+                        label = "Share",
+                        icon = Icons.Filled.Share,
+                        palette = palette,
+                        onClick = {
+                            ShareHelper.shareVerse(
+                                context,
+                                DAILY_VERSE_KEY,
+                                DAILY_VERSE_ARABIC,
+                                DAILY_VERSE_TRANSLATION
+                            )
+                        },
+                        modifier = Modifier.weight(0.85f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeActionChip(
+    label: String,
+    icon: ImageVector,
+    palette: HomeThemePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = palette.cardBg.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, palette.cardBorder),
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(13.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                color = palette.textSecondary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeExploreLearn(
+    palette: HomeThemePalette,
+    onStartQuizClick: () -> Unit,
+    onExploreHistoryClick: () -> Unit,
+    onDeepDiveClick: () -> Unit,
+    onReadDuasClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Explore & Learn",
+            color = palette.textPrimary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            HomeLinkCard(
+                title = "Para Quizzes",
+                subtitle = "Juz 1–30 · Test your knowledge",
+                action = "Start",
+                icon = Icons.Outlined.Quiz,
+                palette = palette,
+                onClick = onStartQuizClick,
+                modifier = Modifier.weight(1f)
+            )
+            HomeLinkCard(
+                title = "Seerah Timeline",
+                subtitle = "Prophetic history & milestones",
+                action = "Explore",
+                icon = Icons.Filled.Person,
+                palette = palette,
+                onClick = onExploreHistoryClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            HomeLinkCard(
+                title = "Quranic Lens",
+                subtitle = "Word & root connections",
+                action = "Explore",
+                icon = Icons.Filled.Search,
+                palette = palette,
+                onClick = onDeepDiveClick,
+                modifier = Modifier.weight(1f)
+            )
+            HomeLinkCard(
+                title = "Daily Duas",
+                subtitle = "Word-by-word supplications",
+                action = "Read",
+                icon = Icons.Filled.VolunteerActivism,
+                palette = palette,
+                onClick = onReadDuasClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeLinkCard(
+    title: String,
+    subtitle: String,
+    action: String,
+    icon: ImageVector,
+    palette: HomeThemePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PressableScale(onClick = onClick, modifier = modifier) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = palette.cardBg),
+            border = BorderStroke(1.dp, palette.cardBorder),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        text = title,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = palette.goldAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    color = palette.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 14.sp
+                )
+                Text(
+                    text = action,
+                    color = palette.primaryAccent,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeRemindersCard(
+    palette: HomeThemePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    HomeCommunityCard(
+        title = "Reminders",
+        subtitle = "Prayer, azkar, Surah Al-Mulk, Kahf, and your goals",
+        action = "Set",
+        palette = palette,
+        onClick = onClick,
+        modifier = modifier,
+        leading = {
+            Icon(
+                imageVector = Icons.Filled.Notifications,
+                contentDescription = null,
+                tint = palette.primaryAccent,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    )
+}
+
+@Composable
+fun HomeCommunityRow(
+    palette: HomeThemePalette,
+    onKidsClick: () -> Unit,
+    onBooksClick: () -> Unit,
+    onLecturesClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Community & Family",
+            color = palette.textPrimary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)
+        ) {
+            HomeCommunityCard(
+                title = "Kids Games",
+                subtitle = "Letters, Qaida, and stories",
+                action = "Play",
+                palette = palette,
+                onClick = onKidsClick,
+                compact = true,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                leading = {
+                    Text(
+                        text = "ب",
+                        fontFamily = ArabicVerseFont,
+                        fontSize = 18.sp,
+                        color = palette.primaryAccent
+                    )
+                }
+            )
+            HomeCommunityCard(
+                title = "Book Circles",
+                subtitle = "Read together with community",
+                action = "Join",
+                palette = palette,
+                onClick = onBooksClick,
+                compact = true,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                leading = {
+                    Icon(
+                        imageVector = Icons.Filled.LibraryBooks,
+                        contentDescription = null,
+                        tint = palette.primaryAccent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            )
+        }
+        HomeCommunityCard(
+            title = "Lectures",
+            subtitle = "Official scholar talks in Urdu and English",
+            action = "Watch",
+            palette = palette,
+            onClick = onLecturesClick,
+            modifier = Modifier.fillMaxWidth(),
+            leading = {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = palette.primaryAccent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun HomeCommunityCard(
+    title: String,
+    subtitle: String,
+    action: String,
+    palette: HomeThemePalette,
+    onClick: () -> Unit,
+    leading: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    PressableScale(onClick = onClick, modifier = modifier) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = palette.cardBg),
+            border = BorderStroke(1.dp, palette.cardBorder),
+            modifier = Modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier)
+        ) {
+            val icon = @Composable {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(palette.actionButtonBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    leading()
+                }
+            }
+            if (compact) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        icon()
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text(
+                            text = action,
+                            color = palette.primaryAccent,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text(
+                        text = title,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    icon()
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(
+                            text = title,
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = subtitle,
+                            color = palette.textMuted,
+                            fontSize = 11.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = action,
+                        color = palette.primaryAccent,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
 
 /**
  * Today's Devotion checklist with progress ring.
@@ -589,13 +1285,13 @@ fun HomeHeaderSection(
     streakDays: Int,
     currentJuz: Int?,
     readingProgressPercent: Int,
+    completedCount: Int = 0,
+    habitTotal: Int = 0,
     palette: HomeThemePalette = rememberHomeThemePalette(),
     onReadingProgressClick: () -> Unit,
     onStreakClick: () -> Unit = {},
-    onThemeClick: () -> Unit = {}
+    @Suppress("UNUSED_PARAMETER") onThemeClick: () -> Unit = {}
 ) {
-    val currentThemeMode by ThemeManager.themeMode.collectAsState()
-
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -604,88 +1300,86 @@ fun HomeHeaderSection(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "السَّلَامُ عَلَيْكُمْ",
-                color = palette.arabicGreeting,
-                fontSize = 15.sp,
+                color = palette.goldAccent,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = ArabicVerseFont
             )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
             Text(
-                text = userName.ifBlank { "Wisdom Seeker" },
-                color = palette.textPrimary,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                text = "Assalamu Alaikum",
+                color = palette.textMuted,
+                fontSize = 12.sp
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = userName.ifBlank { "Wisdom Seeker" },
+                    color = palette.textPrimary,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Filled.WorkspacePremium,
+                    contentDescription = null,
+                    tint = palette.goldAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = palette.streakBadgeBg,
+                border = BorderStroke(1.dp, palette.streakBadgeBorder),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable { onStreakClick() }
+                    .testTag("daily_streak_badge")
             ) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = palette.streakBadgeBg,
-                    border = BorderStroke(1.dp, palette.streakBadgeBorder),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onStreakClick() }
-                        .testTag("daily_streak_badge")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = palette.streakAccent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "$streakDays day streak",
+                        text = "$streakDays-day streak",
                         color = palette.streakAccent,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        fontWeight = FontWeight.SemiBold
                     )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = palette.cardBg,
-                    border = BorderStroke(1.dp, palette.cardBorder),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onThemeClick() }
-                        .testTag("home_theme_badge")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Change Theme",
-                            tint = palette.primaryAccent,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = when (currentThemeMode) {
-                                com.asloobulhayat.eternalecho.theme.ThemeMode.APP_THEME -> "Dark Green"
-                                com.asloobulhayat.eternalecho.theme.ThemeMode.LIGHT -> "Light"
-                                com.asloobulhayat.eternalecho.theme.ThemeMode.SYSTEM -> "System"
-                            },
-                            color = palette.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
                 }
             }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        ReadingProgressRing(
-            percent = readingProgressPercent.coerceIn(0, 100),
-            currentJuz = currentJuz,
-            palette = palette,
-            onClick = onReadingProgressClick
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ReadingProgressRing(
+                percent = readingProgressPercent.coerceIn(0, 100),
+                currentJuz = currentJuz,
+                palette = palette,
+                onClick = onReadingProgressClick,
+                showPlaceLabel = habitTotal <= 0
+            )
+            if (habitTotal > 0) {
+                Text(
+                    text = "$completedCount/$habitTotal completed",
+                    color = palette.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
     }
 }
 
@@ -697,7 +1391,8 @@ fun ReadingProgressRing(
     percent: Int,
     currentJuz: Int?,
     palette: HomeThemePalette,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    showPlaceLabel: Boolean = true
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = percent / 100f,
@@ -734,12 +1429,14 @@ fun ReadingProgressRing(
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
-            Text(
-                text = currentJuz?.let { "Juz $it" } ?: "Begin",
-                color = palette.textMuted,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium
-            )
+            if (showPlaceLabel) {
+                Text(
+                    text = currentJuz?.let { "Juz $it" } ?: "Begin",
+                    color = palette.textMuted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
     }
 }
@@ -2251,6 +2948,39 @@ fun AppFeedbackBottomSheet(
 
                 Spacer(modifier = Modifier.height(14.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun CompetitionHomeCard(
+    palette: HomeThemePalette,
+    onClick: () -> Unit
+) {
+    val repository = remember { com.asloobulhayat.eternalecho.data.DefaultDataRepository() }
+    var title by remember { mutableStateOf("Season competition") }
+    var subtitle by remember { mutableStateOf("Earn points, keep a streak, and unlock the planner.") }
+    var status by remember { mutableStateOf("Upcoming") }
+
+    LaunchedEffect(Unit) {
+        repository.getCompetitionCurrent().getOrNull()?.let { snapshot ->
+            title = snapshot.title
+            status = snapshot.status
+            subtitle = "Reach ${snapshot.progress.unlockPoints} points and a ${snapshot.progress.unlockStreakDays}-day streak to unlock the planner."
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.cardBg)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(status.uppercase(), style = MaterialTheme.typography.labelSmall, color = palette.primaryAccent, fontWeight = FontWeight.Black)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
         }
     }
 }

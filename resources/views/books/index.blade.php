@@ -47,7 +47,7 @@
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-lg font-black text-slate-900">Add a book that is not listed</h2>
-                    <p class="text-sm font-medium text-slate-500">The file stays on its own website. Add a cover and every author.</p>
+                    <p class="text-sm font-medium text-slate-500">Only public domain or openly licensed books can be added. The file stays on its own website.</p>
                 </div>
                 <button type="button" onclick="this.closest('dialog').close()" class="text-sm font-black text-slate-400">Close</button>
             </div>
@@ -59,6 +59,15 @@
             </div>
             <button type="button" id="add-author" class="text-sm font-black text-emerald-700">Add another author</button>
             <input type="number" name="total_pages" min="1" max="20000" value="{{ old('total_pages') }}" required placeholder="Pages" class="w-full p-4 rounded-xl border-2 border-slate-100 font-bold">
+            <input type="number" name="published_year" min="1" max="{{ now()->year }}" value="{{ old('published_year') }}" required placeholder="Year first published" class="w-full p-4 rounded-xl border-2 border-slate-100 font-bold">
+            <label class="block space-y-2">
+                <span class="text-xs font-black uppercase tracking-widest text-slate-400">Rights</span>
+                <select name="rights_basis" required class="w-full p-4 rounded-xl border-2 border-slate-100 font-bold">
+                    <option value="public_domain" @selected(old('rights_basis', 'public_domain') === 'public_domain')">Public domain</option>
+                    <option value="open_license" @selected(old('rights_basis') === 'open_license')">Open license</option>
+                </select>
+            </label>
+            <input name="rights_note" value="{{ old('rights_note') }}" maxlength="240" placeholder="License name, required for an open license" class="w-full p-4 rounded-xl border-2 border-slate-100 font-medium">
             <input name="source_url" value="{{ old('source_url') }}" required placeholder="https:// link to the book" class="w-full p-4 rounded-xl border-2 border-slate-100 font-medium">
             <label class="block space-y-2">
                 <span class="text-xs font-black uppercase tracking-widest text-slate-400">Book image</span>
@@ -66,6 +75,10 @@
             </label>
             <textarea name="description" rows="2" placeholder="Short description, optional" class="w-full p-4 rounded-xl border-2 border-slate-100 font-medium">{{ old('description') }}</textarea>
             @error('cover')<p class="text-sm font-bold text-rose-600">{{ $message }}</p>@enderror
+            @error('published_year')<p class="text-sm font-bold text-rose-600">{{ $message }}</p>@enderror
+            @error('rights_basis')<p class="text-sm font-bold text-rose-600">{{ $message }}</p>@enderror
+            @error('rights_note')<p class="text-sm font-bold text-rose-600">{{ $message }}</p>@enderror
+            @error('book')<p class="text-sm font-bold text-rose-600">{{ $message }}</p>@enderror
             <button class="px-5 py-3 rounded-xl bg-emerald-600 text-white font-black">Add this book</button>
         </form>
     </dialog>

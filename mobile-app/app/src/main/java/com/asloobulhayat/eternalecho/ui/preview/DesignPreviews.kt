@@ -30,9 +30,7 @@ import com.asloobulhayat.eternalecho.ui.components.EchoScreenBackground
 import com.asloobulhayat.eternalecho.ui.components.EchoSecondaryButton
 import com.asloobulhayat.eternalecho.ui.components.EchoSectionLabel
 import com.asloobulhayat.eternalecho.ui.components.EchoTopBar
-import com.asloobulhayat.eternalecho.ui.home.ContinueReadingCard
-import com.asloobulhayat.eternalecho.ui.home.DailyVerseCard
-import com.asloobulhayat.eternalecho.ui.home.FeatureCardsGrid
+import com.asloobulhayat.eternalecho.ui.home.HomeDashboard
 import com.asloobulhayat.eternalecho.ui.home.HomeHeaderSection
 import com.asloobulhayat.eternalecho.ui.home.HomeScreen
 import com.asloobulhayat.eternalecho.ui.home.rememberHomeThemePalette
@@ -204,18 +202,23 @@ fun PreviewHomeSectionsStrip() {
                     onStreakClick = {},
                     onThemeClick = {}
                 )
-                ContinueReadingCard(
+                HomeDashboard(
                     lastRead = LastReadPosition(surahNumber = 4, verseNumber = 24, juzNumber = 5),
+                    engagement = null,
                     palette = palette,
-                    onContinueClick = {}
-                )
-                DailyVerseCard(palette = palette, onReflectClick = {})
-                FeatureCardsGrid(
-                    palette = palette,
+                    onContinueClick = {},
+                    onSalahClick = {},
+                    onRemindersClick = {},
+                    onReflectClick = {},
+                    onListenClick = {},
+                    onActivityClick = {},
                     onStartQuizClick = {},
                     onExploreHistoryClick = {},
                     onDeepDiveClick = {},
-                    onReadDuasClick = {}
+                    onReadDuasClick = {},
+                    onKidsClick = {},
+                    onBooksClick = {},
+                    onLecturesClick = {}
                 )
             }
         }

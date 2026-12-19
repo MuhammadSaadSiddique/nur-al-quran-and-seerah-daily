@@ -174,6 +174,8 @@ class CategoryManagementTest extends TestCase
         $getRes = $this->getJson('/api/categories?type=quran_research');
         $getRes->assertStatus(200)
             ->assertJsonPath('status', 'success');
+        $getRes->assertJsonMissingPath('data.0.created_by_user_id');
+        $getRes->assertJsonMissingPath('data.0.submitter_name');
     }
 
     public function test_api_categories_create_requires_authentication(): void

@@ -73,11 +73,13 @@ class KidsAccessTest extends TestCase
             ->assertSee('What will you do?')
             ->assertSee('images/kids/letters.jpg', false)
             ->assertSee('A short surah')
-            ->assertDontSee('Fastest times')
+            ->assertSee('Fastest times')
             ->assertDontSee('Memory Cards')
             ->assertDontSee('Read Quran');
 
-        $this->actingAs($little)->get(route('kids.leaderboard'))->assertRedirect(route('kids.index'));
+        $this->actingAs($little)->get(route('kids.leaderboard'))
+            ->assertOk()
+            ->assertSee('Kids leaderboard');
         $this->actingAs($little)->get(route('kids.fajr'))->assertRedirect(route('kids.index'));
         $this->actingAs($little)->get(route('seerah'))->assertRedirect(route('kids.index'));
 
@@ -87,7 +89,12 @@ class KidsAccessTest extends TestCase
             ->get(route('kids.index'))
             ->assertOk()
             ->assertSee('Games')
-            ->assertSee('Balloon Pop');
+            ->assertSee('Balloon Pop')
+            ->assertSee('Fastest times');
+
+        $this->actingAs($teen)->get(route('kids.leaderboard'))
+            ->assertOk()
+            ->assertSee('Kids leaderboard');
 
         $this->actingAs($parent)
             ->post(route('kids.enter', $teen))

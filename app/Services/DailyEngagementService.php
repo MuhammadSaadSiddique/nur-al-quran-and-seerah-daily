@@ -24,45 +24,40 @@ class DailyEngagementService
             return $this->todayStatus($user, $date);
         }
 
-        // Always maintain streak even if engagement table is unavailable.
-        $streak = $user->checkInStreak();
-        $user->refresh();
-        $awarded = (int) ($streak['points_awarded'] ?? 0);
-
-        if (!$this->engagementTableReady()) {
-            $status = $this->todayStatus($user, $date);
-            $status['points_awarded'] = $awarded;
-
-            return $status;
-        }
-
+        $awarded = 0;
         $day = ($date ?? now())->toDateString();
 
-        try {
-            $engagement = UserDailyEngagement::where('user_id', $user->id)
-                ->whereDate('engagement_date', $day)
-                ->first();
+        if ($this->engagementTableReady()) {
+            try {
+                $engagement = UserDailyEngagement::where('user_id', $user->id)
+                    ->whereDate('engagement_date', $day)
+                    ->first();
 
-            if (!$engagement) {
-                try {
-                    $engagement = UserDailyEngagement::create([
-                        'user_id' => $user->id,
-                        'engagement_date' => $day,
-                        'activities' => [],
-                    ]);
-                } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-                    $engagement = UserDailyEngagement::where('user_id', $user->id)
-                        ->whereDate('engagement_date', $day)
-                        ->firstOrFail();
+                if (!$engagement) {
+                    try {
+                        $engagement = UserDailyEngagement::create([
+                            'user_id' => $user->id,
+                            'engagement_date' => $day,
+                            'activities' => [],
+                        ]);
+                    } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                        $engagement = UserDailyEngagement::where('user_id', $user->id)
+                            ->whereDate('engagement_date', $day)
+                            ->firstOrFail();
+                    }
                 }
-            }
 
-            if ($engagement->mark($activity)) {
-                $awarded += $this->points->forDailyTask($user, $activity, $day);
+                if ($engagement->mark($activity)) {
+                    $awarded += $this->points->forDailyTask($user, $activity, $day);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Daily engagement record failed: ' . $e->getMessage());
             }
-        } catch (\Throwable $e) {
-            Log::warning('Daily engagement record failed: ' . $e->getMessage());
         }
+
+        $user->refresh();
+        $streak = $user->checkInStreak();
+        $awarded += (int) ($streak['points_awarded'] ?? 0);
 
         $status = $this->todayStatus($user, $date ? Carbon::parse($day) : null);
         $status['points_awarded'] = $awarded;

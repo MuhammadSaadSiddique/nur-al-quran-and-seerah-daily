@@ -248,6 +248,11 @@ function appFeedbackModal() {
             setTimeout(() => {
                 this.hasScrolledEnough = true;
             }, 1500);
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('feedback') === '1') {
+                this.hasScrolledEnough = true;
+                this.openModal();
+            }
         },
 
         onScroll() {

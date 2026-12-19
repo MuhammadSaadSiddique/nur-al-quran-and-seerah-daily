@@ -41,6 +41,7 @@ fun DuasScreen(
     onBackClick: () -> Unit,
     onDuaClick: (Dua) -> Unit = {},
     modifier: Modifier = Modifier,
+    initialCategory: String = "",
     repository: DataRepository = remember { DefaultDataRepository() }
 ) {
     var showContributeSheet by remember { mutableStateOf(false) }
@@ -80,6 +81,7 @@ fun DuasScreen(
             DuasContent(
                 repository = repository,
                 onDuaClick = onDuaClick,
+                initialCategory = initialCategory,
                 modifier = modifier
                     .fillMaxSize()
                     .padding(paddingValues)
@@ -100,12 +102,13 @@ fun DuasContent(
     repository: DataRepository = remember { DefaultDataRepository() },
     onDuaClick: (Dua) -> Unit = {},
     modifier: Modifier = Modifier,
+    initialCategory: String = "",
     adaptiveInfo: WindowAdaptiveInfo = rememberWindowAdaptiveInfo()
 ) {
     val scope = rememberCoroutineScope()
 
     var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("all") }
+    var selectedCategory by remember { mutableStateOf(initialCategory.ifBlank { "all" }) }
     var selectedSourceType by remember { mutableStateOf("all") }
     var language by remember { mutableStateOf("en") }
 

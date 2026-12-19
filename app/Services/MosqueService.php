@@ -229,6 +229,7 @@ class MosqueService
 
         $this->recordContribution($user);
         $points = $this->points->award($user, ContributionPoints::MOSQUE_ADDED, 'mosque_added:' . $mosque->id);
+        app(\App\Services\CompetitionScoringService::class)->forMosqueAdded($user, (int) $mosque->id);
 
         return [
             'mosque' => $this->present($this->findActive($mosque->id) ?? $mosque, 0.0),

@@ -148,9 +148,13 @@ fun KidsShelfScreen(
                         onPlay = { onPlay("balloon-pop") },
                         onSalah = onSalah,
                         onQuran = onQuran,
+                        onLeaderboard = onLeaderboard,
                     )
                 } else if (showLetters) {
-                    TextButton(onClick = { showLetters = false }) { Text("Home") }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { showLetters = false }) { Text("Home") }
+                        TextButton(onClick = onLeaderboard) { Text("Fastest times") }
+                    }
                 } else {
                     KidsShelfIntro(onLeaderboard, onQuiz, onSalah, onQuran, onFajr, accountName, onBack)
                 }
@@ -297,6 +301,7 @@ private fun KidsPictureHome(
     onPlay: () -> Unit,
     onSalah: () -> Unit,
     onQuran: () -> Unit,
+    onLeaderboard: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
         Text("What will you do?", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Black, fontSize = 32.sp)
@@ -309,6 +314,7 @@ private fun KidsPictureHome(
             KidsPhotoTile("Salah", "Today's prayer times.", R.drawable.kids_salah, onSalah, Modifier.weight(1f))
             KidsPhotoTile("A short surah", "Read Al-Ikhlas.", R.drawable.kids_quran, onQuran, Modifier.weight(1f))
         }
+        Button(onClick = onLeaderboard, modifier = Modifier.fillMaxWidth()) { Text("Fastest times") }
     }
 }
 
@@ -488,6 +494,7 @@ fun KidsPlayScreen(slug: String, onBack: () -> Unit, modifier: Modifier = Modifi
     var shownMs by remember(slug) { mutableLongStateOf(0L) }
     var finishedMs by remember(slug) { mutableLongStateOf(0L) }
     var rankText by remember(slug) { mutableStateOf("") }
+    var boardRows by remember(slug) { mutableStateOf<List<KidsRankRow>>(emptyList()) }
     var submitted by remember(slug) { mutableStateOf(false) }
     var savePng by remember { mutableStateOf<ByteArray?>(null) }
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
@@ -507,6 +514,7 @@ fun KidsPlayScreen(slug: String, onBack: () -> Unit, modifier: Modifier = Modifi
             clock.reset()
             submitted = false
             rankText = ""
+            boardRows = emptyList()
             finishedMs = 0L
         } else if (play.feedback != null || play.phase == KidsPhase.DONE) {
             clock.freeze()
@@ -524,18 +532,26 @@ fun KidsPlayScreen(slug: String, onBack: () -> Unit, modifier: Modifier = Modifi
         shownMs = time
         val stars = kidsStars(game, play)
         val points = play.score
+        var rows = emptyList<KidsRankRow>()
         val message = try {
             val ready = KidsRemote.readyProfile(child)
             KidsProfileStore.save(context, ready)
             profile = ready
-            KidsRemote.submitScore(ready, slug, time, stars, points).message
+            val rank = KidsRemote.submitScore(ready, slug, time, stars, points)
+            if (rank.saved && rank.best) {
+                rows = KidsRemote.leaderboard(slug).second
+            }
+            rank.message
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
         } catch (failure: Exception) {
             failure.message?.takeIf { it.isNotBlank() }
                 ?: "The time is on this picture. The leaderboard could not be reached."
         }
-        if (play.phase == KidsPhase.DONE) rankText = message
+        if (play.phase == KidsPhase.DONE) {
+            rankText = message
+            boardRows = rows
+        }
     }
 
     LaunchedEffect(play.token, play.phase) {
@@ -621,6 +637,8 @@ fun KidsPlayScreen(slug: String, onBack: () -> Unit, modifier: Modifier = Modifi
                     timeLabel = kidsFormatTime(cardMs),
                     playerLine = "${child.name} · age ${child.age} · ${child.classLabel}",
                     rankText = rankText,
+                    boardRows = boardRows,
+                    playerId = child.id,
                     onSave = {
                         val png = kidsResultPng(child, game.title, cardMs, kidsStars(game, play), kidsSummary(game, play), rankText)
                         savePng = png
@@ -667,6 +685,8 @@ private fun DoneCard(
     timeLabel: String,
     playerLine: String,
     rankText: String,
+    boardRows: List<KidsRankRow>,
+    playerId: Long,
     onSave: () -> Unit,
     onShare: () -> Unit,
     onAgain: () -> Unit,
@@ -699,6 +719,30 @@ private fun DoneCard(
         Text(playerLine, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (rankText.isNotBlank()) {
             Text(rankText, color = scheme.tertiary, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        }
+        if (boardRows.isNotEmpty()) {
+            Text("Fastest times", fontWeight = FontWeight.Black, color = scheme.onSurface, modifier = Modifier.padding(top = 8.dp))
+            boardRows.forEach { row ->
+                val mine = playerId > 0L && row.playerId.toLong() == playerId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (mine) scheme.primaryContainer else scheme.surfaceVariant)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${row.rank}", fontWeight = FontWeight.Black, color = scheme.primary, modifier = Modifier.width(32.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(row.name, fontWeight = FontWeight.Black, color = scheme.onSurface)
+                        Text(row.classLabel, color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("★".repeat(row.stars.coerceIn(0, 3)), color = scheme.tertiary, fontWeight = FontWeight.Black)
+                        Text(kidsFormatTime(row.timeMs), fontWeight = FontWeight.Black, color = scheme.onSurface)
+                    }
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onSave) { Text("Save picture") }

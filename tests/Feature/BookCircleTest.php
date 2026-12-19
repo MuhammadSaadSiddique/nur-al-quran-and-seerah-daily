@@ -28,6 +28,11 @@ class BookCircleTest extends TestCase
         $this->actingAs($reader)->post(route('books.join', $book), ['pages_per_day' => 10])
             ->assertRedirect();
 
+        $this->actingAs($reader)->get(route('books.show', $book))
+            ->assertOk()
+            ->assertSee('Leave')
+            ->assertSee('Update goal');
+
         $this->actingAs($reader, 'sanctum')
             ->postJson('/api/v2/books/'.$book->id.'/progress', ['page' => 4])
             ->assertOk()
@@ -50,7 +55,13 @@ class BookCircleTest extends TestCase
         $this->actingAs($reader, 'sanctum')
             ->postJson('/api/v2/books/'.$book->id.'/progress', ['page' => 20])
             ->assertOk()
-            ->assertJsonPath('data.status', BookMembership::STATUS_AWAITING_REVIEW);
+            ->assertJsonPath('data.status', BookMembership::STATUS_AWAITING_REVIEW)
+            ->assertJsonPath('data.days_goal_met', 1);
+
+        $this->actingAs($reader)->get(route('books.show', $book))
+            ->assertOk()
+            ->assertSee('1 day on pace')
+            ->assertDontSee('1 days on pace');
 
         $this->actingAs($reader)->get(route('profile'))
             ->assertOk()
@@ -153,6 +164,10 @@ class BookCircleTest extends TestCase
         $report = BookUrlReport::query()->first();
         $this->assertNotNull($report);
 
+        Http::fake([
+            'https://archive.org/*' => Http::response("%PDF-1.4\npublic domain copy\n", 200, ['Content-Type' => 'application/pdf']),
+        ]);
+
         $this->actingAs($admin)->post(route('admin.books.reports.accept', $report))
             ->assertRedirect();
 
@@ -196,15 +211,19 @@ class BookCircleTest extends TestCase
     public function test_a_reader_adds_a_missing_book_and_a_duplicate_opens_the_existing_one(): void
     {
         $reader = User::factory()->create();
+        Http::fake([
+            'https://archive.org/*' => Http::response("%PDF-1.4\npublic domain copy\n", 200, ['Content-Type' => 'application/pdf']),
+        ]);
 
-        $this->actingAs($reader)->post(route('books.store'), [
-            'title' => 'The Sealed Nectar',
-            'author' => 'Al-Mubarakpuri',
+        $this->actingAs($reader)->post(route('books.store'), $this->rights([
+            'title' => 'Adab al-Mufrad',
+            'author' => 'Imam al-Bukhari',
             'total_pages' => 300,
-            'source_url' => 'https://archive.org/download/sealed-nectar/sealed.pdf',
-        ])->assertRedirect();
+            'published_year' => 870,
+            'source_url' => 'https://archive.org/download/adab-mufrad/adab.pdf',
+        ]))->assertRedirect();
 
-        $book = Book::query()->where('title', 'The Sealed Nectar')->first();
+        $book = Book::query()->where('title', 'Adab al-Mufrad')->first();
         $this->assertNotNull($book);
         $this->assertSame($reader->id, (int) $book->added_by_user_id);
         $this->assertSame(Book::KIND_PDF, $book->source_kind);
@@ -212,33 +231,36 @@ class BookCircleTest extends TestCase
 
         $this->actingAs($reader)->get(route('books.index'))
             ->assertOk()
-            ->assertSee('The Sealed Nectar')
+            ->assertSee('Adab al-Mufrad')
             ->assertSee('Add book')
             ->assertSee('Add a book that is not listed');
 
-        $this->actingAs($reader)->post(route('books.store'), [
+        $this->actingAs($reader)->post(route('books.store'), $this->rights([
             'title' => 'A different name',
             'total_pages' => 12,
-            'source_url' => 'https://archive.org/download/sealed-nectar/sealed.pdf/',
-        ])->assertRedirect(route('books.show', $book));
+            'published_year' => 870,
+            'source_url' => 'https://archive.org/download/adab-mufrad/adab.pdf/',
+        ]))->assertRedirect(route('books.show', $book));
 
-        $this->actingAs($reader)->post(route('books.store'), [
-            'title' => 'the sealed nectar',
+        $this->actingAs($reader)->post(route('books.store'), $this->rights([
+            'title' => 'adab al-mufrad',
             'total_pages' => 12,
+            'published_year' => 870,
             'source_url' => 'https://example.com/another-book',
-        ])->assertRedirect(route('books.show', $book));
+        ]))->assertRedirect(route('books.show', $book));
 
-        $this->assertSame(1, Book::query()->where('title', 'The Sealed Nectar')->count());
+        $this->assertSame(1, Book::query()->where('title', 'Adab al-Mufrad')->count());
         $this->assertSame(1, Book::query()->count());
 
         Storage::fake('public');
-        $this->actingAs($reader)->post(route('books.store'), [
+        $this->actingAs($reader)->post(route('books.store'), $this->rights([
             'title' => 'Stories of the Prophets',
             'authors' => ['Ibn Kathir', 'Ibn Kathir', 'A later editor'],
             'total_pages' => 420,
+            'published_year' => 1350,
             'source_url' => 'https://archive.org/download/stories-prophets/stories.pdf',
             'cover' => UploadedFile::fake()->createWithContent('cover.jpg', base64_decode('/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxISEhUQEhIVFhUVFRUYFRUVFRUYFRUYFRcVFRUYHSggGBolGxUVITEhJSkrLi4uFx8zODMtNygtLisBCgoKDg0OGxAQGy0lICUtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAQAAwAMBIgACEQEDEQH/xAAbAAABBQEBAAAAAAAAAAAAAAAEAAIDBQYBB//EABUBAQEAAAAAAAAAAAAAAAAAAAAB/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwD5gAA//9k=')),
-        ])->assertRedirect();
+        ]))->assertRedirect();
 
         $covered = Book::query()->where('title', 'Stories of the Prophets')->first();
         $this->assertNotNull($covered);
@@ -285,6 +307,8 @@ class BookCircleTest extends TestCase
             'author' => 'Archive',
             'description' => 'A circle book.',
             'total_pages' => 8,
+            'published_year' => 1900,
+            'rights_basis' => 'public_domain',
             'source_url' => 'https://archive.org/download/example/book.pdf',
             'source_kind' => Book::KIND_PDF,
             'is_active' => true,
@@ -309,6 +333,8 @@ class BookCircleTest extends TestCase
             'author' => 'Archive',
             'description' => 'A circle book.',
             'total_pages' => 8,
+            'published_year' => 1900,
+            'rights_basis' => 'public_domain',
             'source_url' => 'https://archive.org/download/example/blocked.pdf',
             'source_kind' => Book::KIND_PDF,
             'is_active' => true,
@@ -332,12 +358,77 @@ class BookCircleTest extends TestCase
         $this->get(route('books.show', $book))
             ->assertOk()
             ->assertSee('Stories of the Prophets')
-            ->assertSee('Log in to read')
+            ->assertSee('Create an account to read')
             ->assertDontSee($book->source_url, false)
             ->assertDontSee('Join this book', false);
 
         $this->get(route('books.read', $book))->assertRedirect(route('login'));
         $this->get(route('books.file', $book))->assertRedirect(route('login'));
+
+        $this->getJson('/api/v2/books')
+            ->assertOk()
+            ->assertJsonPath('data.books.0.title', 'Stories of the Prophets')
+            ->assertJsonMissingPath('data.books.0.source_url');
+
+        $this->getJson('/api/v2/books/'.$book->id)
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Stories of the Prophets')
+            ->assertJsonPath('data.source_url', null);
+
+        $this->getJson('/api/v2/books/'.$book->id.'/file')->assertUnauthorized();
+
+        $member = User::factory()->create();
+        app(BookCircleService::class)->join($member, $book, 4);
+        $this->actingAs($member, 'sanctum')
+            ->getJson('/api/v2/books/'.$book->id)
+            ->assertOk()
+            ->assertJsonPath('data.source_url', $book->source_url);
+    }
+
+    public function test_copyrighted_books_are_refused(): void
+    {
+        $reader = User::factory()->create();
+        Http::fake(function ($request) {
+            $body = str_contains($request->url(), 'modern-scan')
+                ? "%PDF-1.4\nCopyright 2020 All rights reserved\n"
+                : "%PDF-1.4\npublic domain copy\n";
+
+            return Http::response($body, 200, ['Content-Type' => 'application/pdf']);
+        });
+
+        $this->actingAs($reader)->post(route('books.store'), $this->rights([
+            'title' => 'Secrets of Divine Love',
+            'author' => 'A. Helwa',
+            'total_pages' => 400,
+            'published_year' => 1920,
+            'source_url' => 'https://archive.org/download/public-copy/public.pdf',
+        ]))->assertSessionHasErrors('book');
+
+        $this->actingAs($reader)->post(route('books.store'), $this->rights([
+            'title' => 'A later commentary',
+            'author' => 'A living writer',
+            'total_pages' => 120,
+            'published_year' => 2020,
+            'source_url' => 'https://archive.org/download/later-commentary/later.pdf',
+        ]))->assertSessionHasErrors('book');
+
+        $this->actingAs($reader)->post(route('books.store'), $this->rights([
+            'title' => 'A scanned modern edition',
+            'author' => 'A translator',
+            'total_pages' => 80,
+            'published_year' => 1910,
+            'source_url' => 'https://archive.org/download/modern-scan/scan.pdf',
+        ]))->assertSessionHasErrors('book');
+
+        $this->assertSame(0, Book::query()->count());
+    }
+
+    private function rights(array $fields): array
+    {
+        return $fields + [
+            'published_year' => 1300,
+            'rights_basis' => 'public_domain',
+        ];
     }
 
     private function book(): Book
@@ -347,6 +438,8 @@ class BookCircleTest extends TestCase
             'author' => 'Ibn Kathir',
             'description' => 'A circle book.',
             'total_pages' => 20,
+            'published_year' => 1350,
+            'rights_basis' => 'public_domain',
             'source_url' => 'https://raw.githubusercontent.com/example/books/main/stories.pdf',
             'source_kind' => Book::KIND_PDF,
             'is_active' => true,

@@ -3,13 +3,11 @@ package com.asloobulhayat.eternalecho
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,17 +34,12 @@ class MainActivity : ComponentActivity() {
   private var currentDeepLink by mutableStateOf<DeepLinkDestination?>(null)
   private var announcementsRequest by mutableIntStateOf(0)
 
-  private val requestPermissionLauncher = registerForActivityResult(
-    ActivityResultContracts.RequestPermission()
-  ) { isGranted: Boolean ->
-    if (isGranted) {
-      EternalEchoMessagingService.registerCurrentFcmToken(this)
-      NotificationSyncWorker.triggerImmediateSync(this)
-    }
-  }
-
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Avoid a Compose runtime crash when an AndroidView such as the mosque map
+    // is added or removed and focus search walks beyond the current list.
+    @OptIn(ExperimentalComposeUiApi::class)
+    androidx.compose.ui.ComposeUiFlags.isBypassUnfocusableComposeViewEnabled = false
     // Transparent bars on every API. The default nav-bar scrim only disappears on Android 15+.
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -64,14 +57,8 @@ class MainActivity : ComponentActivity() {
     EternalEchoMessagingService.registerCurrentFcmToken(this)
     NotificationSyncWorker.schedulePeriodicSync(this)
 
-    // Request notification permission on Android 13+ (API 33+)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      if (!NotificationHelper.hasNotificationPermission(this)) {
-        requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-      } else {
-        NotificationSyncWorker.triggerImmediateSync(this)
-      }
-    } else {
+    // Home asks first, with a reason, then requests permission if the user agrees.
+    if (NotificationHelper.hasNotificationPermission(this)) {
       NotificationSyncWorker.triggerImmediateSync(this)
     }
 
@@ -83,7 +70,13 @@ class MainActivity : ComponentActivity() {
     com.asloobulhayat.eternalecho.data.DailyEngagementStore.init(this)
     com.asloobulhayat.eternalecho.data.LastReadStore.init(this)
     com.asloobulhayat.eternalecho.data.SalahStore.init(this)
+    com.asloobulhayat.eternalecho.data.WorshipReminderStore.init(this)
+    com.asloobulhayat.eternalecho.data.AppOpenReminderStore.init(this)
     com.asloobulhayat.eternalecho.notifications.PrayerReminderScheduler.reschedule(this)
+    com.asloobulhayat.eternalecho.notifications.WorshipReminderScheduler.reschedule(this)
+    com.asloobulhayat.eternalecho.notifications.WorshipReminderScheduler.createChannel(this)
+    com.asloobulhayat.eternalecho.notifications.AppOpenReminderScheduler.createChannel(this)
+    com.asloobulhayat.eternalecho.notifications.AppOpenReminderScheduler.onAppOpened(this)
 
     setContent {
       EternalEchoMobileTheme {
@@ -106,10 +99,16 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  override fun onResume() {
+    super.onResume()
+    com.asloobulhayat.eternalecho.notifications.AppOpenReminderScheduler.onAppOpened(this)
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
     handleIncomingIntent(intent)
+    com.asloobulhayat.eternalecho.notifications.AppOpenReminderScheduler.onAppOpened(this)
   }
 
   private fun handleIncomingIntent(intent: Intent?) {

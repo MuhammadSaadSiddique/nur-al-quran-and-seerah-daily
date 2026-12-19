@@ -182,6 +182,26 @@
         </div>
     </div>
 
+    @if(isset($linkedLectures) && $linkedLectures->count() > 0)
+        <div class="space-y-4">
+            <div>
+                <h2 class="text-xl font-black text-slate-900">Linked lectures</h2>
+                <p class="text-xs text-slate-500 font-medium mt-1">Official lectures tagged to this Surah or ayah.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                @foreach($linkedLectures as $lecture)
+                    @include('partials.linked-lecture-card', ['lecture' => $lecture, 'useVideoModal' => false])
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    @guest
+        @include('partials.create-account-gate', [
+            'gateTitle' => 'Create an account to read the full verse data',
+            'gateBody' => 'Word-by-word analysis, Tafsir, Hadith, Seerah, science, history, and scripture connections open after you create a free account.',
+        ])
+    @else
     {{-- Word-by-Word Mapping & Tagging --}}
     <div class="bg-white rounded-[2.5rem] border border-slate-100 p-8 shadow-sm space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-50 pb-4">
@@ -884,6 +904,7 @@
         </div>
     </div>
     @endunless
+    @endguest
 </div>
 @endsection
 

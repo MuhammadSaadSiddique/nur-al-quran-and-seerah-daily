@@ -33,7 +33,7 @@ class BookController extends Controller
             'total_pages' => 'required|integer|min:1|max:20000',
             'source_url' => 'required|string|max:2000',
             'cover' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
-        ]);
+        ] + app(\App\Services\BookCopyrightGuard::class)->rules());
 
         try {
             $book = $books->addByReader($request->user(), $data, $request->file('cover'));

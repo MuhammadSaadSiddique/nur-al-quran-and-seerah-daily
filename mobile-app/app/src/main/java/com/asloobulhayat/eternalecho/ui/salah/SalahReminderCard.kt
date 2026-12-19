@@ -81,10 +81,14 @@ fun SalahReminderCard(
     }
 
     fun setEnabled(on: Boolean) {
-        if (on && !canPost && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            onChange(reminders.copy(enabled = on))
+        when {
+            !on || canPost -> onChange(reminders.copy(enabled = on))
+            NotificationHelper.needsRuntimePermission(context) ->
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> {
+                openAppNotificationSettings(context)
+                onMessage("Turn on notifications in settings to keep your journey smooth.")
+            }
         }
     }
 
@@ -114,8 +118,8 @@ fun SalahReminderCard(
         if (reminders.enabled) {
             when {
                 !canPost -> ReminderWarning(
-                    text = "Notifications are turned off for this app, so reminders can't be shown.",
-                    action = "Open settings",
+                    text = "Turn on notifications to keep your journey smooth and get salah reminders on time.",
+                    action = "Turn on notifications",
                     onAction = { openAppNotificationSettings(context) }
                 )
                 !hasLocation -> ReminderWarning(

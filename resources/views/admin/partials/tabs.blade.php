@@ -86,7 +86,9 @@
         @endif
     </a>
     <a href="{{ route('admin.books.index') }}" class="py-3 px-4 border-b-2 font-semibold text-sm {{ request()->routeIs('admin.books.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">Books</a>
+    <a href="{{ route('admin.lectures.index') }}" class="py-3 px-4 border-b-2 font-semibold text-sm {{ request()->routeIs('admin.lectures.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">Lectures</a>
     <a href="{{ route('admin.circle-limits.edit') }}" class="py-3 px-4 border-b-2 font-semibold text-sm {{ request()->routeIs('admin.circle-limits.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">Circle limits</a>
+    <a href="{{ route('admin.competitions.index') }}" class="py-3 px-4 border-b-2 font-semibold text-sm {{ request()->routeIs('admin.competitions.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">Competitions</a>
     <a href="{{ route('admin.mosques.index') }}" class="py-3 px-4 border-b-2 font-semibold text-sm inline-flex items-center space-x-1.5 {{ request()->routeIs('admin.mosques.*') ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300' }}">
         <span>🕌 Mosques</span>
         @if($reportedMosquesBadge > 0)

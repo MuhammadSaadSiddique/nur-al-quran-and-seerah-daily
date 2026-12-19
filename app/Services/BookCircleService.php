@@ -20,6 +20,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BookCircleService
 {
+    public function __construct(private BookCopyrightGuard $copyright) {}
+
     public function catalog(): Collection
     {
         return Book::query()
@@ -68,6 +70,9 @@ class BookCircleService
             'author' => $attributes['author'] ?? null,
             'description' => $attributes['description'] ?? null,
             'total_pages' => $attributes['total_pages'],
+            'published_year' => $attributes['published_year'] ?? null,
+            'rights_basis' => $attributes['rights_basis'] ?? null,
+            'rights_note' => $attributes['rights_note'] ?? null,
             'source_url' => $url,
             'is_active' => true,
             'added_by_user_id' => $user->id,
@@ -77,13 +82,23 @@ class BookCircleService
     public function saveBook(array $attributes, ?Book $book = null, ?UploadedFile $cover = null): Book
     {
         $url = $this->canonicalUrl((string) ($attributes['source_url'] ?? ''));
+        $kind = $this->classify($url);
+        $this->copyright->assertAllowed($attributes + [
+            'title' => $attributes['title'] ?? $book?->title,
+            'author' => $attributes['author'] ?? $book?->author,
+            'authors' => $attributes['authors'] ?? $book?->authorNames() ?? [],
+            'description' => $attributes['description'] ?? $book?->description,
+        ], $url, $kind);
         $book ??= new Book;
         $book->fill([
             'title' => trim((string) $attributes['title']),
             'description' => trim((string) ($attributes['description'] ?? '')) ?: null,
             'total_pages' => (int) $attributes['total_pages'],
+            'published_year' => (int) $attributes['published_year'],
+            'rights_basis' => (string) $attributes['rights_basis'],
+            'rights_note' => trim((string) ($attributes['rights_note'] ?? '')) ?: null,
             'source_url' => $url,
-            'source_kind' => $this->classify($url),
+            'source_kind' => $kind,
             'is_active' => (bool) ($attributes['is_active'] ?? true),
         ]);
         $this->applyAuthors($book, $attributes);
@@ -334,8 +349,18 @@ class BookCircleService
         }
         $url = $this->canonicalUrl($url);
         $book = $report->book;
+        $kind = $this->classify($url);
+        $this->copyright->assertAllowed([
+            'title' => $book->title,
+            'author' => $book->author,
+            'authors' => $book->authorNames(),
+            'description' => $book->description,
+            'published_year' => $book->published_year,
+            'rights_basis' => $book->rights_basis,
+            'rights_note' => $book->rights_note,
+        ], $url, $kind);
         $book->source_url = $url;
-        $book->source_kind = $this->classify($url);
+        $book->source_kind = $kind;
         $book->save();
         $report->status = BookUrlReport::STATUS_ACCEPTED;
         $report->save();
@@ -422,7 +447,7 @@ class BookCircleService
             'cover_url' => $book->coverUrl(),
             'description' => $book->description,
             'total_pages' => (int) $book->total_pages,
-            'source_url' => $book->source_url,
+            'source_url' => $membership ? $book->source_url : null,
             'source_kind' => $book->source_kind,
             'open_outside' => ! $book->opensInApp(),
             'summary' => $this->summary($book),

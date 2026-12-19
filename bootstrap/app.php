@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'adult' => \App\Http\Middleware\EnsureAdultAccount::class,
             'researcher' => \App\Http\Middleware\IsResearcher::class,
             'researcher.pledge' => \App\Http\Middleware\EnsureResearcherPledged::class,
+            'reading.intent' => \App\Http\Middleware\RememberReadingIntent::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

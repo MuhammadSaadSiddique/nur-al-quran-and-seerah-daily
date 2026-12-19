@@ -24,7 +24,7 @@ class BookController extends Controller
             'total_pages' => 'required|integer|min:1|max:20000',
             'source_url' => 'required|string|max:2000',
             'cover' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
-        ]);
+        ] + app(\App\Services\BookCopyrightGuard::class)->rules());
 
         return $this->attempt(function () use ($request, $books, $data) {
             $book = $books->addByReader($request->user(), $data, $request->file('cover'));
@@ -63,7 +63,7 @@ class BookController extends Controller
         return $this->attempt(function () use ($request, $book, $books) {
             $this->visible($book);
 
-            return $books->presentBook($book, $request->user());
+            return $books->presentBook($book, $request->user() ?: $request->user('sanctum'));
         });
     }
 

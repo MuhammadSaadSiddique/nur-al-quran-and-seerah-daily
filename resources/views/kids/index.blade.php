@@ -46,6 +46,7 @@
                         </span>
                     </a>
                 </div>
+                <a href="{{ route('kids.leaderboard') }}" class="inline-flex px-5 py-3 rounded-full bg-[#0C271F] border border-[#245D4B] text-sm font-black text-[#FBBF24]">Fastest times</a>
             @elseif($letters)
                 <div class="flex items-end justify-between gap-4">
                     <div>
@@ -53,6 +54,7 @@
                         <h1 class="text-4xl font-black text-[#E6F5EE] mt-2">Letters</h1>
                         <p class="text-lg text-[#A3C7B9] mt-2">Pick one game, {{ $name }}.</p>
                     </div>
+                    <a href="{{ route('kids.leaderboard') }}" class="px-4 py-2 rounded-full bg-[#0C271F] border border-[#245D4B] text-sm font-black text-[#FBBF24]">Fastest times</a>
                 </div>
                 @include('kids.partials.game-grid')
             @elseif($band === 'teen')
@@ -62,7 +64,10 @@
                         <h1 class="text-4xl sm:text-5xl font-black text-[#E6F5EE] mt-1">Games</h1>
                         <p class="text-[#A3C7B9] mt-2">These stay here when you want them. Quran, Seerah, and quizzes are in the menu.</p>
                     </div>
-                    <a href="{{ route('home') }}" class="px-4 py-2 rounded-full bg-[#10B981] text-[#022C22] text-sm font-black">Back to the app</a>
+                    <div class="flex flex-wrap gap-2">
+                        <a href="{{ route('kids.leaderboard') }}" class="px-4 py-2 rounded-full bg-[#0C271F] border border-[#245D4B] text-sm font-black text-[#FBBF24]">Fastest times</a>
+                        <a href="{{ route('home') }}" class="px-4 py-2 rounded-full bg-[#10B981] text-[#022C22] text-sm font-black">Back to the app</a>
+                    </div>
                 </div>
                 @include('kids.partials.game-grid')
             @else

@@ -19,8 +19,13 @@ class AuthController extends Controller
             $request->session()->put('affiliate_code', strtolower(trim((string) $request->query('ref'))));
         }
 
+        $next = $request->query('next');
+        if (is_string($next) && str_starts_with($next, '/') && ! str_starts_with($next, '//') && ! str_contains($next, '://')) {
+            $request->session()->put('url.intended', url($next));
+        }
+
         if (Auth::check()) {
-            return redirect()->route('home');
+            return redirect()->intended(route('home'));
         }
         return view('auth.login');
     }
@@ -64,6 +69,15 @@ class AuthController extends Controller
             ], 400);
         }
 
+        $cooldownRemaining = OtpRateLimiter::resendCooldownRemaining($email);
+        if ($cooldownRemaining > 0) {
+            return response()->json([
+                'success' => false,
+                'error' => "Please wait {$cooldownRemaining} seconds before requesting a new code.",
+                'retry_after' => $cooldownRemaining,
+            ], 429);
+        }
+
         if (OtpRateLimiter::tooManyRequests($email, 'request')) {
             return response()->json([
                 'success' => false,
@@ -72,8 +86,9 @@ class AuthController extends Controller
         }
 
         try {
-            OtpService::issueAndSend($email, 5);
+            $otpResult = OtpService::issueAndSend($email, 15);
             OtpRateLimiter::hit($email, 'request');
+            OtpRateLimiter::startResendCooldown($email);
         } catch (\RuntimeException $e) {
             return response()->json([
                 'success' => false,
@@ -93,11 +108,20 @@ class AuthController extends Controller
             $welcome = 'Assalamu Alaikum! Welcome to your spiritual knowledge journey. May this path bring you closer to understanding the Quran and the beautiful Seerah of Prophet Muhammad ﷺ.';
         }
 
-        return response()->json([
+        $payload = [
             'success' => true,
-            'message' => "Verification code sent to {$email}",
+            'message' => !empty($otpResult['delivered'])
+                ? "Verification code sent to {$email}"
+                : "Mail failed locally. Your test code is {$otpResult['otp']}.",
             'welcome' => $welcome,
-        ]);
+            'retry_after' => OtpRateLimiter::RESEND_COOLDOWN_SECONDS,
+        ];
+        if (app()->isLocal()) {
+            $payload['debug_otp'] = $otpResult['otp'] ?? null;
+            $payload['mail_delivered'] = (bool) ($otpResult['delivered'] ?? false);
+        }
+
+        return response()->json($payload);
     }
 
     public function verifyOtp(Request $request)
@@ -117,30 +141,74 @@ class AuthController extends Controller
             return response()->json(['error' => 'Too many verification attempts. Please try again later.'], 429);
         }
 
-        if (!OtpService::verify($email, $request->otp)) {
+        if (!OtpService::verify($email, $request->otp, false)) {
             OtpRateLimiter::hit($email, 'verify');
-            return response()->json(['error' => 'Invalid or expired OTP. Please request a new one.'], 400);
+            return response()->json([
+                'error' => 'Invalid or expired OTP. Please request a new one.',
+                'retry_after' => OtpRateLimiter::resendCooldownRemaining($email),
+            ], 400);
         }
 
         OtpRateLimiter::clearVerifyAttempts($email);
 
-        $user = User::firstOrCreate(
-            ['email' => $email],
-            ['name' => explode('@', $email)[0]]
-        );
+        try {
+            $user = User::provisionFromVerifiedEmail($email);
+        } catch (\Throwable $e) {
+            Log::error('OTP verified but account could not be opened', [
+                'email' => $email,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
 
-        $invite = $request->session()->pull('affiliate_code');
-        if ($user->wasRecentlyCreated) {
-            $user->claimAffiliate(is_string($invite) ? $invite : null);
+            $payload = [
+                'success' => false,
+                'error' => 'Your code is correct, but the account could not be opened. Please try again.',
+            ];
+            if (app()->isLocal()) {
+                $payload['debug_error'] = $e->getMessage();
+            }
+
+            return response()->json($payload, 500);
         }
 
-        Auth::login($user, true);
-        $user->checkInStreak();
-        $request->session()->regenerate();
+        try {
+            $invite = $request->session()->pull('affiliate_code');
+            if ($user->wasRecentlyCreated) {
+                $user->claimAffiliate(is_string($invite) ? $invite : null);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Affiliate claim failed after OTP', [
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        try {
+            Auth::login($user, true);
+            $request->session()->regenerate();
+            OtpService::consume($email);
+        } catch (\Throwable $e) {
+            Log::error('OTP account opened but session login failed', [
+                'email' => $email,
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            $payload = [
+                'success' => false,
+                'error' => 'Your account is ready, but sign-in could not finish. Please try again.',
+            ];
+            if (app()->isLocal()) {
+                $payload['debug_error'] = $e->getMessage();
+            }
+
+            return response()->json($payload, 500);
+        }
 
         return response()->json([
             'success' => true,
-            'redirect' => route('home'),
+            'redirect' => redirect()->intended(route('home'))->getTargetUrl(),
             'has_password' => !empty($user->password),
             'csrf_token' => csrf_token(),
         ]);
@@ -260,9 +328,10 @@ class AuthController extends Controller
         }
 
         if (!$user) {
+            $resolvedEmail = $email ?: "quran_{$quranUserId}@example.com";
+            $resolvedName = $name !== '' ? $name : (explode('@', (string) $email)[0] ?: 'Quran User');
             $user = new User();
-            $user->email = $email ?: "quran_{$quranUserId}@example.com";
-            $user->name = $name !== '' ? $name : (explode('@', (string) $email)[0] ?: 'Quran User');
+            $user->forceFill(User::newAccountDefaults($resolvedEmail, $resolvedName));
             $user->quran_user_id = $quranUserId;
         } else {
             if (!$user->quran_user_id) {
@@ -280,10 +349,9 @@ class AuthController extends Controller
         $user->save();
 
         Auth::login($user, true);
-        $user->checkInStreak();
         $request->session()->regenerate();
 
-        return redirect()->route('home');
+        return redirect()->intended(route('home'));
     }
 
     public function loginWithPassword(Request $request)
@@ -306,12 +374,11 @@ class AuthController extends Controller
         if ($user && !empty($user->password)
             && \Illuminate\Support\Facades\Hash::check($request->password, $user->password)) {
             Auth::login($user, true);
-            $user->checkInStreak();
             $request->session()->regenerate();
 
             return response()->json([
                 'success' => true,
-                'redirect' => route('home'),
+                'redirect' => redirect()->intended(route('home'))->getTargetUrl(),
             ]);
         }
 

@@ -22,6 +22,18 @@ class StreakController extends Controller
 
         $result = $user->checkInStreak();
 
+        if (($result['status'] ?? '') === 'needs_activity') {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $result['message'],
+                    'data' => $result,
+                ], 422);
+            }
+
+            return back()->with('error', $result['message']);
+        }
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'status' => 'success',

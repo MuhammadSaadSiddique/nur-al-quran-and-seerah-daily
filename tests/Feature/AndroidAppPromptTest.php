@@ -25,8 +25,16 @@ class AndroidAppPromptTest extends TestCase
         $response->assertSee('Scholars');
         $response->assertSee('Mosques and adhan');
         $response->assertSee('Root-word search');
+        $response->assertSee('Books and reading circles');
+        $response->assertSee('Lectures');
+        $response->assertSee('Competitions');
+        $response->assertSee('Help keep the Quran and Duas free');
         $response->assertSee(route('prayer'), false);
         $response->assertSee(route('scholars.index'), false);
+        $response->assertSee(route('books.index'), false);
+        $response->assertSee(route('lectures.index'), false);
+        $response->assertSee(route('competitions.index'), false);
+        $response->assertSee(route('donate'), false);
     }
 
     public function test_android_browser_is_asked_to_download_the_app(): void
@@ -67,5 +75,9 @@ class AndroidAppPromptTest extends TestCase
         $android->assertSee("What's new", false);
         $desktop->assertDontSee('Download the app for the full experience');
         $desktop->assertSee('Salah times');
+        $desktop->assertSee('Books');
+        $desktop->assertSee('Lectures');
+        $desktop->assertSee('Competitions');
+        $desktop->assertSee('Help keep the Quran and Duas free');
     }
 }

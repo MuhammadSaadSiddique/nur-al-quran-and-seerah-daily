@@ -31,7 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asloobulhayat.eternalecho.data.DataRepository
 import com.asloobulhayat.eternalecho.data.DefaultDataRepository
+import com.asloobulhayat.eternalecho.data.LectureItem
 import com.asloobulhayat.eternalecho.data.ResearchContribution
+import com.asloobulhayat.eternalecho.ui.lectures.LectureWatchScreen
+import com.asloobulhayat.eternalecho.ui.lectures.LinkedLectureCard
 import com.asloobulhayat.eternalecho.security.SecurePreferences
 import kotlinx.coroutines.launch
 
@@ -40,6 +43,9 @@ import kotlinx.coroutines.launch
 fun QuranResearchScreen(
     onBackClick: () -> Unit,
     onAuthClick: () -> Unit = {},
+    initialTab: String = "published",
+    openContribute: Boolean = false,
+    initialCategory: String = "",
     modifier: Modifier = Modifier,
     repository: DataRepository = remember { DefaultDataRepository() }
 ) {
@@ -48,7 +54,7 @@ fun QuranResearchScreen(
     val userId = remember { prefs.getInt("user_id", -1) }
     val isLoggedIn = userId > 0
 
-    var showContributeSheet by remember { mutableStateOf(false) }
+    var showContributeSheet by remember { mutableStateOf(openContribute) }
 
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -81,6 +87,7 @@ fun QuranResearchScreen(
             isLoggedIn = isLoggedIn,
             userId = if (isLoggedIn) userId else null,
             onAuthClick = onAuthClick,
+            initialTab = initialTab,
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
@@ -92,6 +99,7 @@ fun QuranResearchScreen(
                 userId = if (isLoggedIn) userId else null,
                 userName = prefs.getString("user_name", "") ?: "",
                 userEmail = prefs.getString("user_email", "") ?: "",
+                initialCategory = initialCategory.ifBlank { "video" },
                 onDismiss = { showContributeSheet = false }
             )
         }
@@ -106,17 +114,20 @@ fun QuranResearchContent(
     isLoggedIn: Boolean,
     userId: Int?,
     onAuthClick: () -> Unit = {},
+    initialTab: String = "published",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableStateOf("published") } // "published" vs "pending"
+    var selectedTab by remember { mutableStateOf(if (initialTab == "pending") "pending" else "published") } // "published" vs "pending"
     var selectedCategory by remember { mutableStateOf("all") }
     var searchQuery by remember { mutableStateOf("") }
 
     var isLoading by remember { mutableStateOf(true) }
     var itemsList by remember { mutableStateOf<List<ResearchContribution>>(emptyList()) }
+    var linkedLectures by remember { mutableStateOf<List<LectureItem>>(emptyList()) }
+    var selectedLecture by remember { mutableStateOf<LectureItem?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var selectedItemForVerify by remember { mutableStateOf<ResearchContribution?>(null) }
@@ -135,6 +146,11 @@ fun QuranResearchContent(
                     userId = userId
                 )
                 itemsList = data
+                linkedLectures = if (selectedTab == "published" && (selectedCategory == "all" || selectedCategory == "video")) {
+                    repository.getLinkedLectures(query = searchQuery)
+                } else {
+                    emptyList()
+                }
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Failed to load contributions."
             } finally {
@@ -291,7 +307,12 @@ fun QuranResearchContent(
                         Text("Retry")
                     }
                 }
-            } else if (itemsList.isEmpty()) {
+            } else if (selectedLecture != null) {
+                LectureWatchScreen(
+                    lecture = selectedLecture!!,
+                    onBack = { selectedLecture = null }
+                )
+            } else if (itemsList.isEmpty() && linkedLectures.isEmpty()) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -319,6 +340,12 @@ fun QuranResearchContent(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    items(linkedLectures, key = { "lecture-${it.id}" }) { lecture ->
+                        LinkedLectureCard(
+                            lecture = lecture,
+                            onWatch = { selectedLecture = lecture }
+                        )
+                    }
                     items(itemsList, key = { it.id }) { item ->
                         ContributionCard(
                             item = item,
@@ -650,6 +677,7 @@ fun ContributeResearchBottomSheet(
     userEmail: String,
     initialSurahNumber: Int = 1,
     initialVerseNumber: Int = 1,
+    initialCategory: String = "video",
     onDismiss: () -> Unit
 ) {
     var title by remember { mutableStateOf("") }
@@ -659,7 +687,7 @@ fun ContributeResearchBottomSheet(
     var multipleSurahsText by remember { mutableStateOf("") }
     var verseNumberText by remember(initialVerseNumber) { mutableStateOf(initialVerseNumber.toString()) }
     var endVerseNumberText by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("video") }
+    var category by remember { mutableStateOf(initialCategory.ifBlank { "video" }) }
     var videoUrl by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var submitterName by remember { mutableStateOf(userName.ifBlank { "Mobile Contributor" }) }
@@ -714,7 +742,8 @@ fun ContributeResearchBottomSheet(
                 "science" to "Science",
                 "seerah" to "Seerah",
                 "hadith" to "Hadith",
-                "history" to "History"
+                "history" to "History",
+                "other" to "General"
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(categories) { (key, label) ->

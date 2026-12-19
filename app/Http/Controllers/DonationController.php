@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 class DonationController extends Controller
 {
-    public const WHOP_CHECKOUT_URL = 'https://whop.com/asloob-ul-hayat/eternal-echo-sadaqah-jariyah-support/';
+    public const WHOP_CHECKOUT_URL = 'https://asloob-ul-hayat.whop.site/';
 
     /**
      * Display the donation / support page.

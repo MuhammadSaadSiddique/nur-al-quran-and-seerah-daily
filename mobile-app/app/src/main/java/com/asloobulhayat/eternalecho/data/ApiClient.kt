@@ -1,5 +1,6 @@
 package com.asloobulhayat.eternalecho.data
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -16,23 +17,17 @@ object ApiClient {
     @Volatile
     var authToken: String? = null
 
-    private val OBFUSCATED_BASE_URL = byteArrayOf(
-        50.toByte(), 46.toByte(), 46.toByte(), 42.toByte(), 41.toByte(), 96.toByte(), 117.toByte(), 117.toByte(),
-        46.toByte(), 50.toByte(), 63.toByte(), 63.toByte(), 46.toByte(), 63.toByte(), 40.toByte(), 52.toByte(),
-        59.toByte(), 54.toByte(), 63.toByte(), 57.toByte(), 50.toByte(), 53.toByte(), 116.toByte(), 59.toByte(),
-        41.toByte(), 54.toByte(), 53.toByte(), 53.toByte(), 56.toByte(), 47.toByte(), 54.toByte(), 50.toByte(),
-        59.toByte(), 35.toByte(), 59.toByte(), 46.toByte(), 116.toByte(), 57.toByte(), 53.toByte(), 55.toByte(),
-        117.toByte(), 59.toByte(), 42.toByte(), 51.toByte(), 117.toByte(), 44.toByte(), 107.toByte(), 117.toByte(),
-        55.toByte(), 53.toByte(), 56.toByte(), 51.toByte(), 54.toByte(), 63.toByte(), 116.toByte(), 42.toByte(),
-        50.toByte(), 42.toByte()
-    )
-    private const val OBFUSCATION_KEY: Byte = 0x5A
 
+
+    const val Doamin_BASE_URL = "https://theeternalecho.asloobulhayat.com"//"http://192.168.1.80:8000/api/v2"//
+    // v1 stays on the same host as v2 so competition_current reaches the local API.
     val BASE_URL: String
-        get() = "http://192.168.1.81:8000/api/v1/mobile.php"//AppSecurity.deobfuscate(OBFUSCATED_BASE_URL, OBFUSCATION_KEY)
+        get() = "$Doamin_BASE_URL/api/v1/mobile.php"
+    const val V2_BASE_URL = "$Doamin_BASE_URL/api/v2"
+
 
     const val ACCOUNT_DELETE_URL: String = "https://theeternalecho.asloobulhayat.com/delete-account"
-    const val DONATION_URL: String = "https://whop.com/asloob-ul-hayat/eternal-echo-sadaqah-jariyah-support/"
+    const val DONATION_URL: String = "https://asloob-ul-hayat.whop.site/"
 
     private val webTranslationCache = java.util.concurrent.ConcurrentHashMap<Int, Map<Int, List<VerseTranslation>>>()
 
@@ -52,15 +47,17 @@ object ApiClient {
         TranslationEdition("ur.jalandhry", "Jalandhry (Urdu)", "ur", "rtl", 234),
         TranslationEdition("ur.maududi", "Maududi (Urdu)", "ur", "rtl", 97)
     )
-
+    fun validHttps( urlStr: String,){
+        if (!urlStr.startsWith("https://", ignoreCase = true)) {
+            throw SecurityException("Insecure HTTP connections are strictly prohibited.")
+        }
+    }
     internal suspend fun makeGetRequest(
         urlStr: String,
         timeoutMs: Int = 10000,
         sendAuth: Boolean = true
     ): String = withContext(Dispatchers.IO) {
-        /*if (!urlStr.startsWith("https://", ignoreCase = true)) {
-            throw SecurityException("Insecure HTTP connections are strictly prohibited.")
-        }*/
+        validHttps(urlStr)
         val url = URL(urlStr)
         try {
             val conn = url.openConnection() as HttpURLConnection
@@ -624,6 +621,95 @@ object ApiClient {
         return list
     }
 
+    suspend fun fetchCompetitionCurrent(slug: String? = null): Result<CompetitionSnapshot> = withContext(Dispatchers.IO) {
+        try {
+            val slugQuery = if (!slug.isNullOrBlank()) "&slug=${URLEncoder.encode(slug, "UTF-8")}" else ""
+            val jsonStr = makeGetRequest("$BASE_URL?action=competition_current$slugQuery")
+            val jsonObj = JSONObject(jsonStr)
+            if (jsonObj.optString("status") != "success") {
+                return@withContext Result.failure(Exception(jsonObj.optString("message", "Unable to load competition.")))
+            }
+            Result.success(parseCompetition(jsonObj.getJSONObject("data")))
+        } catch (e: Exception) {
+            Log.e("ApiClient", "Failed to fetch competition: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchCompetitionLeaderboard(slug: String? = null): Result<List<CompetitionRank>> = withContext(Dispatchers.IO) {
+        try {
+            val slugQuery = if (!slug.isNullOrBlank()) "&slug=${URLEncoder.encode(slug, "UTF-8")}" else ""
+            val jsonStr = makeGetRequest("$BASE_URL?action=competition_leaderboard$slugQuery")
+            val jsonObj = JSONObject(jsonStr)
+            if (jsonObj.optString("status") != "success") {
+                return@withContext Result.failure(Exception(jsonObj.optString("message", "Unable to load competition ranking.")))
+            }
+            val board = jsonObj.getJSONObject("data").optJSONArray("leaderboard") ?: JSONArray()
+            Result.success(parseCompetitionRanks(board))
+        } catch (e: Exception) {
+            Log.e("ApiClient", "Failed to fetch competition leaderboard: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    private fun parseCompetition(data: JSONObject): CompetitionSnapshot {
+        val progressObj = data.optJSONObject("progress") ?: JSONObject()
+        val rewardObj = progressObj.optJSONObject("reward") ?: JSONObject()
+        val scoringArray = data.optJSONArray("scoring") ?: JSONArray()
+        val scoring = mutableListOf<CompetitionScoringItem>()
+        for (i in 0 until scoringArray.length()) {
+            val row = scoringArray.optJSONObject(i) ?: continue
+            scoring.add(
+                CompetitionScoringItem(
+                    key = row.optString("key"),
+                    action = row.optString("action"),
+                    points = row.optString("points")
+                )
+            )
+        }
+        return CompetitionSnapshot(
+            slug = data.optString("slug"),
+            title = data.optString("title"),
+            season = data.optString("season"),
+            status = data.optString("status"),
+            startsAt = data.optString("starts_at"),
+            endsAt = data.optString("ends_at"),
+            isLive = data.optBoolean("is_live", false),
+            isUpcoming = data.optBoolean("is_upcoming", false),
+            rank = data.optInt("rank", 0),
+            progress = CompetitionProgress(
+                points = progressObj.optInt("points", 0),
+                streakDays = progressObj.optInt("streak_days", 0),
+                unlockPoints = progressObj.optInt("unlock_points", 250),
+                unlockStreakDays = progressObj.optInt("unlock_streak_days", 7),
+                unlocked = progressObj.optBoolean("unlocked", false),
+                rewardTitle = rewardObj.optString("title"),
+                rewardReady = rewardObj.optBoolean("ready", false),
+                rewardUrl = rewardObj.optString("url").takeIf { it.isNotBlank() && it != "null" },
+                promoCode = rewardObj.optString("promo_code").takeIf { it.isNotBlank() && it != "null" }
+            ),
+            leaderboard = parseCompetitionRanks(data.optJSONArray("leaderboard") ?: JSONArray()),
+            scoring = scoring,
+            scoringNote = data.optString("scoring_note")
+        )
+    }
+
+    private fun parseCompetitionRanks(board: JSONArray): List<CompetitionRank> {
+        val list = mutableListOf<CompetitionRank>()
+        for (i in 0 until board.length()) {
+            val item = board.optJSONObject(i) ?: continue
+            list.add(
+                CompetitionRank(
+                    rank = item.optInt("rank", i + 1),
+                    userId = item.optInt("user_id", 0),
+                    name = item.optString("name", "Seeker"),
+                    points = item.optInt("points", 0)
+                )
+            )
+        }
+        return list
+    }
+
     suspend fun fetchInsights(
         seerahPage: Int = 0,
         historyPage: Int = 0,
@@ -830,7 +916,8 @@ object ApiClient {
             hadithReference = item.optString("hadith_reference", "").takeIf { it.isNotBlank() },
             hadithBook = item.optString("hadith_book", "").takeIf { it.isNotBlank() },
             hadithNumber = item.optString("hadith_number", "").takeIf { it.isNotBlank() },
-            hadithGrading = item.optString("hadith_grading", "").takeIf { it.isNotBlank() }
+            hadithGrading = item.optString("hadith_grading", "").takeIf { it.isNotBlank() },
+            requiresLogin = item.optBoolean("requires_login", false)
         )
     }
 
@@ -872,9 +959,7 @@ object ApiClient {
     }
 
     internal suspend fun makePostRequest(urlStr: String, params: Map<String, String>): String = withContext(Dispatchers.IO) {
-        /*if (!urlStr.startsWith("https://", ignoreCase = true)) {
-            throw SecurityException("Insecure HTTP connections are strictly prohibited.")
-        }*/
+        validHttps(urlStr)
         val url = URL(urlStr)
         try {
             val conn = url.openConnection() as HttpURLConnection
@@ -1007,16 +1092,22 @@ object ApiClient {
         return true
     }
 
-    suspend fun verifyOtp(email: String, otp: String): UserSessionOtpResponse {
+    suspend fun verifyOtp(email: String, otp: String, affiliateCode: String? = null): UserSessionOtpResponse {
         val cleanEmail = email.trim()
         val cleanOtp = otp.trim()
-        val params = mapOf("email" to cleanEmail, "otp" to cleanOtp)
+        val params = mutableMapOf("email" to cleanEmail, "otp" to cleanOtp)
+        val cleanAffiliate = affiliateCode?.trim().orEmpty()
+        if (cleanAffiliate.isNotEmpty()) {
+            params["affiliate_code"] = cleanAffiliate
+            params["ref"] = cleanAffiliate
+        }
         val encodedEmail = java.net.URLEncoder.encode(cleanEmail, "UTF-8")
         val encodedOtp = java.net.URLEncoder.encode(cleanOtp, "UTF-8")
         val jsonStr = makePostRequest("$BASE_URL?action=verify_otp&email=$encodedEmail&otp=$encodedOtp", params)
         val jsonObj = JSONObject(jsonStr)
         if (jsonObj.optString("status") != "success") {
             val msg = jsonObj.optString("message", "Verification failed. Please try again.")
+            Log.d("loginRes",jsonStr)
             throw Exception(msg)
         }
         val data = jsonObj.getJSONObject("data")
@@ -1485,7 +1576,9 @@ object ApiClient {
                     streak = streak,
                     engagement = data.optJSONObject("engagement")?.let { parseDailyEngagement(it) },
                     difficulty = difficultyGroup,
-                    hasPassword = data.optBoolean("has_password", false)
+                    hasPassword = data.optBoolean("has_password", false),
+                    affiliateCode = data.optString("affiliate_code", ""),
+                    affiliateUrl = data.optString("affiliate_url", "")
                 )
                 Result.success(stats)
             } else {
@@ -1699,7 +1792,6 @@ object ApiClient {
         }
     }
 
-    const val V2_BASE_URL = "http://192.168.1.81:8000/api/v2"//"https://theeternalecho.asloobulhayat.com/api/v2"
 
     suspend fun fetchCircles(): List<CircleSummary> {
         val data = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/circles"))
@@ -1769,6 +1861,9 @@ object ApiClient {
         authors: List<String>,
         pages: Int,
         sourceUrl: String,
+        publishedYear: Int,
+        rightsBasis: String,
+        rightsNote: String = "",
         description: String = "",
         cover: ByteArray? = null,
         coverName: String = "cover.jpg"
@@ -1777,6 +1872,9 @@ object ApiClient {
             "title" to title,
             "total_pages" to pages.toString(),
             "source_url" to sourceUrl,
+            "published_year" to publishedYear.toString(),
+            "rights_basis" to rightsBasis,
+            "rights_note" to rightsNote,
             "description" to description
         )
         val (type, body) = bookMultipart(fields, authors, cover, coverName)
@@ -1785,6 +1883,77 @@ object ApiClient {
         } catch (e: ExistingBookException) {
             e.bookId
         }
+    }
+
+    suspend fun fetchLectures(
+        speaker: String = "",
+        topic: String = "",
+        language: String = "",
+        query: String = "",
+        surahNumber: Int? = null,
+        verseNumber: Int? = null,
+        linkedOnly: Boolean = false
+    ): Pair<List<LectureItem>, List<LectureSpeakerSummary>> {
+        val params = mutableListOf<String>()
+        if (speaker.isNotBlank()) params += "speaker=" + java.net.URLEncoder.encode(speaker, "UTF-8")
+        if (topic.isNotBlank()) params += "topic=" + java.net.URLEncoder.encode(topic, "UTF-8")
+        if (language.isNotBlank()) params += "language=" + java.net.URLEncoder.encode(language, "UTF-8")
+        if (query.isNotBlank()) params += "q=" + java.net.URLEncoder.encode(query, "UTF-8")
+        if (surahNumber != null) params += "surah_number=$surahNumber"
+        if (verseNumber != null) params += "verse_number=$verseNumber"
+        if (linkedOnly) params += "linked=1"
+        val suffix = if (params.isEmpty()) "" else "?" + params.joinToString("&")
+        val data = v2Data(makeJsonRequest("GET", "$V2_BASE_URL/lectures$suffix"))
+        val lecturesJson = data.optJSONArray("lectures")
+        val speakersJson = data.optJSONArray("speakers")
+        val lectures = if (lecturesJson == null) emptyList() else List(lecturesJson.length()) { index ->
+            parseLecture(lecturesJson.getJSONObject(index))
+        }
+        val speakers = if (speakersJson == null) emptyList() else List(speakersJson.length()) { index ->
+            val row = speakersJson.getJSONObject(index)
+            LectureSpeakerSummary(
+                id = row.optInt("id"),
+                name = row.optString("name"),
+                slug = row.optString("slug"),
+                language = row.optString("language"),
+                role = row.optString("role"),
+                lectureCount = row.optInt("lecture_count")
+            )
+        }
+        return lectures to speakers
+    }
+
+    suspend fun fetchLecture(lectureId: Int): LectureItem {
+        return parseLecture(v2Data(makeJsonRequest("GET", "$V2_BASE_URL/lectures/$lectureId")))
+    }
+
+    private fun parseLecture(row: org.json.JSONObject): LectureItem {
+        val speaker = row.optJSONObject("speaker")
+        return LectureItem(
+            id = row.optInt("id"),
+            title = row.jsonText("title"),
+            slug = row.jsonText("slug"),
+            description = row.jsonText("description"),
+            topic = row.jsonText("topic"),
+            topicLabel = row.jsonText("topic_label"),
+            language = row.jsonText("language"),
+            languageLabel = row.jsonText("language_label"),
+            youtubeId = row.jsonText("youtube_id"),
+            youtubeUrl = row.jsonText("youtube_url"),
+            embedUrl = row.jsonText("embed_url"),
+            thumbnailUrl = row.jsonText("thumbnail_url"),
+            channelName = row.jsonText("channel_name"),
+            speakerName = speaker.jsonText("name"),
+            speakerSlug = speaker.jsonText("slug"),
+            surahNumber = row.optInt("surah_number").takeIf { row.has("surah_number") && !row.isNull("surah_number") && it > 0 },
+            verseNumber = row.optInt("verse_number").takeIf { row.has("verse_number") && !row.isNull("verse_number") && it > 0 },
+            scopeLabel = row.jsonText("scope_label")
+        )
+    }
+
+    private fun org.json.JSONObject?.jsonText(key: String): String {
+        if (this == null || !has(key) || isNull(key)) return ""
+        return optString(key).takeUnless { it == "null" }.orEmpty()
     }
 
     suspend fun fetchCatalogBooks(): List<CatalogBook> {
@@ -1815,6 +1984,15 @@ object ApiClient {
     suspend fun joinBook(bookId: Int, pagesPerDay: Int): BookMemberRow {
         val body = JSONObject().put("pages_per_day", pagesPerDay)
         return parseBookMember(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/join", body)))
+    }
+
+    suspend fun updateBookGoal(bookId: Int, pagesPerDay: Int): BookMemberRow {
+        val body = JSONObject().put("pages_per_day", pagesPerDay)
+        return parseBookMember(v2Data(makeJsonRequest("POST", "$V2_BASE_URL/books/$bookId/goal", body)))
+    }
+
+    suspend fun leaveBook(bookId: Int) {
+        v2Data(makeJsonRequest("DELETE", "$V2_BASE_URL/books/$bookId/membership"))
     }
 
     suspend fun logBookAlreadyRead(bookId: Int, rating: Int, review: String): BookMemberRow {
@@ -2072,9 +2250,7 @@ object ApiClient {
         rawBody: ByteArray? = null,
         contentType: String? = null
     ): String = withContext(Dispatchers.IO) {
-        /*if (!urlStr.startsWith("https://", ignoreCase = true)) {
-            throw SecurityException("Insecure HTTP connections are strictly prohibited.")
-        }*/
+        validHttps(urlStr)
         val url = URL(urlStr)
         try {
             val conn = url.openConnection() as HttpURLConnection

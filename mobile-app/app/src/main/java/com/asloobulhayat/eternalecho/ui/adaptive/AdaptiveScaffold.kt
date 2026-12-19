@@ -5,14 +5,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,12 +34,12 @@ data class NavigationDestination(
 val defaultNavigationDestinations: List<NavigationDestination>
     get() = buildList {
         add(NavigationDestination(0, "Home", Icons.Default.Home))
-        add(NavigationDestination(10, "Surahs", Icons.AutoMirrored.Filled.List))
-        add(NavigationDestination(6, "Books", Icons.AutoMirrored.Filled.MenuBook))
+        add(NavigationDestination(10, "Surahs", Icons.AutoMirrored.Filled.MenuBook))
+        add(NavigationDestination(6, "Books", Icons.Default.LibraryBooks))
         if (AppConfig.IS_LENS_FEATURE_ENABLED) {
             add(NavigationDestination(5, "Lens", Icons.Default.Search))
         }
-        add(NavigationDestination(2, "Seerah", Icons.Default.Person))
+        add(NavigationDestination(2, "Seerah", Icons.Outlined.Person))
         add(NavigationDestination(3, "History", Icons.Default.Info))
         add(NavigationDestination(1, "Rank", Icons.Default.Star))
     }
@@ -87,6 +87,13 @@ fun AdaptiveNavigationScaffold(
                             selected = selectedTab == dest.index,
                             onClick = { onTabSelected(dest.index) },
                             icon = { Icon(dest.icon, contentDescription = dest.title) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
                             label = {
                                 Text(
                                     dest.title,
@@ -130,7 +137,14 @@ fun AdaptiveNavigationScaffold(
                                     overflow = TextOverflow.Ellipsis,
                                     fontSize = 11.sp
                                 )
-                            }
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                     }
                     if (layout.overflow.isNotEmpty()) {
@@ -140,7 +154,14 @@ fun AdaptiveNavigationScaffold(
                             icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "More") },
                             label = {
                                 Text("More", maxLines = 1, fontSize = 11.sp)
-                            }
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                     }
                 }

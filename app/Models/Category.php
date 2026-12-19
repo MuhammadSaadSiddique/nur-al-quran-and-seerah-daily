@@ -27,6 +27,11 @@ class Category extends Model
         'is_active' => 'boolean',
     ];
 
+    protected $hidden = [
+        'created_by_user_id',
+        'submitter_name',
+    ];
+
     public const TYPE_DUA = 'dua';
     public const TYPE_QURAN_RESEARCH = 'quran_research';
 

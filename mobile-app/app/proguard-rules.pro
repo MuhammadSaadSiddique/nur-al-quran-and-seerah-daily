@@ -62,5 +62,9 @@
 -keepclassmembers class * {
     @androidx.compose.runtime.Composable *;
 }
+# Mosque map WebView calls these methods from JavaScript by name.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 -dontwarn androidx.compose.**
 -dontwarn kotlinx.coroutines.**

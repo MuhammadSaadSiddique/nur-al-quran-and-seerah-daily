@@ -18,6 +18,8 @@ class IslamicBooksSeeder extends Seeder
                 'author' => 'Marmaduke Pickthall',
                 'description' => 'An English translation of the Quran, first published in 1930. The file is the public copy on Archive.org.',
                 'total_pages' => 325,
+                'published_year' => 1930,
+                'rights_basis' => 'public_domain',
                 'source_url' => 'https://archive.org/download/in.ernet.dli.2015.233444/2015.233444.The-Meaning.pdf',
             ],
             [
@@ -25,6 +27,8 @@ class IslamicBooksSeeder extends Seeder
                 'author' => 'Imam an-Nawawi',
                 'description' => 'The forty hadith of Imam an-Nawawi, in English. The file is the public copy on Archive.org.',
                 'total_pages' => 44,
+                'published_year' => 1200,
+                'rights_basis' => 'public_domain',
                 'source_url' => 'https://archive.org/download/forty-nawawi-en/forty-nawawi-en.pdf',
             ],
             [
@@ -32,6 +36,8 @@ class IslamicBooksSeeder extends Seeder
                 'author' => 'Imam an-Nawawi',
                 'description' => 'Gardens of the Righteous, a collection of hadith on faith, worship, and character. The English file is the public copy on Archive.org.',
                 'total_pages' => 291,
+                'published_year' => 1200,
+                'rights_basis' => 'public_domain',
                 'source_url' => 'https://archive.org/download/RiyaadusSalihin/Riyadus%20Saliheen%20English.pdf',
             ],
         ];

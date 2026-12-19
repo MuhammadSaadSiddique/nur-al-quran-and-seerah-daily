@@ -64,13 +64,15 @@
             margin: 24px 0;
         }
 
-        .otp-code {
-            font-size: 40px;
+        .body p.otp-code {
+            font-size: 32px;
             font-weight: 900;
             color: #065f46;
-            letter-spacing: 12px;
+            letter-spacing: 4px;
             font-family: 'Courier New', monospace;
             margin: 0;
+            padding-right: 4px;
+            white-space: nowrap;
         }
 
         .otp-label {
@@ -125,7 +127,7 @@
                 <p class="otp-label">Verification Code</p>
             </div>
 
-            <p>Enter this code in the app to continue. This code will expire in <strong>5 minutes</strong>.</p>
+            <p>Enter this code to continue. This code will expire in <strong>{{ $minutes }} minutes</strong>.</p>
 
             <div class="warning">
                 <p>⚠️ If you did not request this code, please ignore this email.</p>

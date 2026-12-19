@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.asloobulhayat.eternalecho.data.DataRepository
 import com.asloobulhayat.eternalecho.data.DefaultDataRepository
 import com.asloobulhayat.eternalecho.data.Dua
+import com.asloobulhayat.eternalecho.security.SecurePreferences
 import com.asloobulhayat.eternalecho.util.ShareHelper
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -47,12 +48,15 @@ fun DuaDetailScreen(
     onBackClick: () -> Unit,
     onNavigateToDua: (Int, String) -> Unit = { _, _ -> },
     onSurahClick: (Int, Int?) -> Unit = { _, _ -> },
+    onAuthClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     repository: DataRepository = remember { DefaultDataRepository() }
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val prefs = remember { SecurePreferences.getInstance(context) }
+    val isLoggedIn = prefs.getInt("user_id", -1) > 0 && !prefs.getString("api_token", null).isNullOrBlank()
 
     var currentDua by remember { mutableStateOf<Dua?>(null) }
     var allDuas by remember { mutableStateOf<List<Dua>>(emptyList()) }
@@ -456,6 +460,33 @@ fun DuaDetailScreen(
                         }
                     }
 
+                    if (!isLoggedIn || dua.requiresLogin) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "Create an account to read the full dua",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Word-by-word meaning, virtues, commentary, and authentic citations open after you create a free account.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(onClick = onAuthClick, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Create account or sign in", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    } else {
                     // Word-by-Word Lexical Analysis
                     if (!dua.wordByWord.isNullOrEmpty()) {
                         Card(
@@ -754,6 +785,7 @@ fun DuaDetailScreen(
                                 )
                             }
                         }
+                    }
                     }
 
                     // Navigation Controls: Previous / Next Dua

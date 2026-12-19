@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -113,6 +116,7 @@ import com.asloobulhayat.eternalecho.ui.components.EchoSecondaryButton
 import com.asloobulhayat.eternalecho.ui.components.EchoSectionLabel
 import com.asloobulhayat.eternalecho.ui.components.EchoTopBar
 import com.asloobulhayat.eternalecho.util.LocationHelper
+import com.asloobulhayat.eternalecho.util.MosqueDirections
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.Locale
@@ -123,6 +127,7 @@ private val RADIUS_OPTIONS = listOf(2.0, 5.0, 10.0, 25.0)
 fun SalahScreen(
     onBackClick: () -> Unit,
     onAuthClick: () -> Unit,
+    onOpenReminders: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -188,6 +193,14 @@ fun SalahScreen(
     var reportFor by remember { mutableStateOf<Mosque?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showMap by remember { mutableStateOf(false) }
+    var selectedMapMosqueId by remember { mutableStateOf<Int?>(null) }
+
+    fun openMosqueDirections(mosque: Mosque) {
+        if (!MosqueDirections.open(context, mosque, location)) {
+            vm.showMessage("OpenStreetMap could not be opened for directions.")
+        }
+    }
 
     fun requireLogin(action: () -> Unit) {
         if (vm.isLoggedIn) action() else onAuthClick()
@@ -221,6 +234,68 @@ fun SalahScreen(
         }
     ) { padding ->
         EchoScreenBackground(modifier = Modifier.padding(padding)) {
+            if (showMap && state.nearby.isNotEmpty()) {
+                val selected = state.nearby.firstOrNull { it.id == selectedMapMosqueId }
+                    ?: state.nearby.first()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    NearbyHeader(
+                        query = state.searchQuery,
+                        radiusKm = state.radiusKm,
+                        hasLocation = location != null,
+                        filters = state.filters,
+                        sectFilter = state.sectFilter,
+                        onQueryChange = vm::onSearchChange,
+                        onSearch = vm::loadNearby,
+                        onRadius = vm::setRadius,
+                        onToggleFilter = vm::toggleFilter,
+                        onSectFilter = vm::setSectFilter,
+                        showMap = true,
+                        canShowMap = true,
+                        onShowMap = { showMap = it }
+                    )
+                    NearbyMosquesMap(
+                        mosques = state.nearby,
+                        location = location,
+                        selectedMosqueId = selected.id,
+                        onMosqueSelected = { selectedMapMosqueId = it },
+                        onOpenOsm = { openMosqueDirections(selected) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                    Text(
+                        "OpenStreetMap · tap a mosque pin, then use Directions for a route.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 280.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        MosqueCard(
+                            mosque = selected,
+                            today = today,
+                            favoriteFor = favorites.filterValues { it.id == selected.id }.keys,
+                            busy = state.busyMosqueId == selected.id,
+                            is24 = is24,
+                            onFavorite = { favoriteSheetFor = selected },
+                            canContribute = canContribute,
+                            onConfirm = { requireLogin { vm.confirmTimes(selected) } },
+                            onEdit = { requireLogin { editTimesFor = selected } },
+                            onEditDetails = { requireLogin { editDetailsFor = selected } },
+                            onReport = { requireLogin { reportFor = selected } },
+                            onDirections = { openMosqueDirections(selected) }
+                        )
+                    }
+                }
+            } else {
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -237,7 +312,8 @@ fun SalahScreen(
                         locating = state.locating,
                         locationError = state.locationError,
                         is24 = is24,
-                        onUseLocation = { useMyLocation() }
+                        onUseLocation = { useMyLocation() },
+                        onDirections = { mosque -> openMosqueDirections(mosque) }
                     )
                 }
 
@@ -248,6 +324,12 @@ fun SalahScreen(
                         onChange = vm::updateReminders,
                         onMessage = vm::showMessage
                     )
+                }
+
+                item(key = "more_reminders") {
+                    TextButton(onClick = onOpenReminders) {
+                        Text("Azkar, Surah, and personal reminders")
+                    }
                 }
 
                 item(key = "mine_label") { EchoSectionLabel("Your mosque for each salah") }
@@ -284,7 +366,10 @@ fun SalahScreen(
                         onSearch = vm::loadNearby,
                         onRadius = vm::setRadius,
                         onToggleFilter = vm::toggleFilter,
-                        onSectFilter = vm::setSectFilter
+                        onSectFilter = vm::setSectFilter,
+                        showMap = showMap,
+                        canShowMap = state.nearby.isNotEmpty(),
+                        onShowMap = { showMap = it }
                     )
                 }
 
@@ -344,7 +429,7 @@ fun SalahScreen(
                             onEdit = { requireLogin { editTimesFor = mosque } },
                             onEditDetails = { requireLogin { editDetailsFor = mosque } },
                             onReport = { requireLogin { reportFor = mosque } },
-                            onDirections = { openDirections(context, mosque) }
+                            onDirections = { openMosqueDirections(mosque) }
                         )
                     }
                 }
@@ -370,6 +455,7 @@ fun SalahScreen(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -485,7 +571,8 @@ private fun NextPrayerCard(
     locating: Boolean,
     locationError: String?,
     is24: Boolean,
-    onUseLocation: () -> Unit
+    onUseLocation: () -> Unit,
+    onDirections: (Mosque) -> Unit
 ) {
     EchoCard(highlighted = true) {
         if (location == null || today == null) {
@@ -548,6 +635,12 @@ private fun NextPrayerCard(
                 if (jamaah != null) "Jama'ah ${displayTime(jamaah, is24)} at ${mosque.name}" else "${mosque.name} · jama'ah time not added yet",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(8.dp))
+            ActionChip(
+                label = "Directions",
+                icon = { Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = { onDirections(mosque) }
             )
         } else {
             Text(
@@ -744,12 +837,21 @@ private fun NearbyHeader(
     onSearch: () -> Unit,
     onRadius: (Double) -> Unit,
     onToggleFilter: (MosqueFilter) -> Unit,
-    onSectFilter: (MosqueSect?) -> Unit
+    onSectFilter: (MosqueSect?) -> Unit,
+    showMap: Boolean,
+    canShowMap: Boolean,
+    onShowMap: (Boolean) -> Unit
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     var sectMenuOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EchoSectionLabel("Mosques near you")
+        if (canShowMap) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EchoChip("List", selected = !showMap, onClick = { onShowMap(false) })
+                EchoChip("Map", selected = showMap, onClick = { onShowMap(true) })
+            }
+        }
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
@@ -1253,16 +1355,3 @@ fun formatDistance(km: Double): String =
     if (km < 1.0) "${(km * 1000).toInt().coerceAtLeast(10) / 10 * 10} m"
     else String.format(Locale.US, "%.1f km", km)
 
-private fun openDirections(context: android.content.Context, mosque: Mosque) {
-    val coords = String.format(Locale.US, "%.6f,%.6f", mosque.latitude, mosque.longitude)
-    val geo = Uri.parse("geo:$coords?q=$coords(${Uri.encode(mosque.name)})")
-    val web = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$coords")
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, geo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, web).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Exception) {
-        }
-    }
-}

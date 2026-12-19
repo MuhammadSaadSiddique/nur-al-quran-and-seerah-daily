@@ -10,7 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('partials.seo', [
         'seoTitle' => 'The Eternal Echo — Quran, Seerah & Islamic Reflection',
-        'seoDescription' => 'Explore the Quran and Seerah: science and Hadith connections, authentic duas, para quizzes, kids games, and book circles. Free from Asloob ul Hayat.',
+        'seoDescription' => 'Explore the Quran and Seerah: science and Hadith connections, authentic duas, para quizzes, books, lectures, competitions, and kids games. Free from Asloob ul Hayat.',
         'seoCanonical' => route('lens.landing'),
     ])
     <link rel="icon" href="{{ asset('eternal.png') }}" type="image/png">
@@ -157,7 +157,7 @@
                 @auth
                     <a href="{{ route('profile') }}" class="hidden sm:inline text-sm font-medium text-slate-300 hover:text-gold-400">Profile</a>
                 @else
-                    <a href="{{ route('login') }}" class="hidden sm:inline text-sm font-medium text-slate-300 hover:text-gold-400">Sign In</a>
+                    <a href="{{ route('login') }}" class="hidden sm:inline text-sm font-medium text-slate-300 hover:text-gold-400">Create account</a>
                 @endauth
 
                 <a href="{{ $playStoreUrl }}" target="_blank" rel="noopener noreferrer"
@@ -198,7 +198,7 @@
                     <p class="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-light">
                         A companion from <span class="text-gold-400 font-medium">Asloob ul Hayat</span> for reading, review, and research.
                         Walk all <span class="text-gold-400 font-medium">30 paras</span>, follow the
-                        <span class="text-gold-400 font-medium">chronological Seerah</span>, keep authentic duas, and open the
+                        <span class="text-gold-400 font-medium">chronological Seerah</span>, keep authentic duas, open books and lectures, and use the
                         <span class="text-gold-400 font-medium">Quranic Lens</span> where verses meet Hadith, history, and science.
                     </p>
 
@@ -304,10 +304,43 @@
                 <div class="text-center max-w-2xl mx-auto mb-12">
                     <span class="text-xs uppercase font-mono tracking-widest text-gold-400">Asloob ul Hayat</span>
                     <h2 class="text-3xl sm:text-4xl font-bold text-white mt-1">What Eternal Echo holds</h2>
-                    <p class="text-slate-300 text-sm sm:text-base mt-2">Reading, salah, scholars, and research on the web. Adhan reminders, nearby mosques, and root-word search are in the Android app.</p>
+                    <p class="text-slate-300 text-sm sm:text-base mt-2">Books, lectures, competitions, salah, and research on the web. Adhan reminders, nearby mosques, and root-word search are in the Android app.</p>
                 </div>
 
                 <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <a href="{{ route('books.index') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
+                        <div class="flex items-center justify-between">
+                            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                                <i data-lucide="library" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-gold-400">New</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">Books and reading circles</h3>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Open Islamic books, keep a reading goal, and join a circle with notes and progress.</p>
+                        <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open books</div>
+                    </a>
+                    <a href="{{ route('lectures.index') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
+                        <div class="flex items-center justify-between">
+                            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                                <i data-lucide="play-circle" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-gold-400">New</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">Lectures</h3>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Watch talks from listed speakers, including lectures linked to Quran verses.</p>
+                        <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open lectures</div>
+                    </a>
+                    <a href="{{ route('competitions.index') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
+                        <div class="flex items-center justify-between">
+                            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                                <i data-lucide="trophy" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-gold-400">New</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">Competitions</h3>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Join a live challenge, earn points from daily learning, and unlock the reward.</p>
+                        <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open competitions</div>
+                    </a>
                     <a href="{{ route('quiz.learning') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
                         <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
                             <i data-lucide="book-open-check" class="w-6 h-6"></i>
@@ -341,11 +374,8 @@
                         <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open research</div>
                     </a>
                     <a href="{{ route('prayer') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
-                        <div class="flex items-center justify-between">
-                            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
-                                <i data-lucide="clock" class="w-6 h-6"></i>
-                            </div>
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-gold-400">New</span>
+                        <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                            <i data-lucide="clock" class="w-6 h-6"></i>
                         </div>
                         <h3 class="text-lg font-bold text-white">Salah times</h3>
                         <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Fajr through Isha for your location, with the Karachi method and the Hanafi Asr shadow.</p>
@@ -360,22 +390,16 @@
                         <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open kids games</div>
                     </a>
                     <a href="{{ route('kids.fajr.wall') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
-                        <div class="flex items-center justify-between">
-                            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
-                                <i data-lucide="sunrise" class="w-6 h-6"></i>
-                            </div>
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-gold-400">New</span>
+                        <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                            <i data-lucide="sunrise" class="w-6 h-6"></i>
                         </div>
                         <h3 class="text-lg font-bold text-white">Kids of Fajr</h3>
                         <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Children tell one Fajr story a day, add a picture, and share it so more kids join the movement.</p>
                         <div class="text-[11px] text-gold-400/80 font-mono pt-2">Open the stories</div>
                     </a>
                     <a href="{{ route('scholars.index') }}" class="glass-panel p-6 rounded-2xl glass-card-hover space-y-3 block">
-                        <div class="flex items-center justify-between">
-                            <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
-                                <i data-lucide="graduation-cap" class="w-6 h-6"></i>
-                            </div>
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-gold-400">New</span>
+                        <div class="w-12 h-12 rounded-xl bg-gold-500/10 border border-gold-500/20 flex items-center justify-center text-gold-400">
+                            <i data-lucide="graduation-cap" class="w-6 h-6"></i>
                         </div>
                         <h3 class="text-lg font-bold text-white">Scholars</h3>
                         <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Fields, sources, and published works of the scholars listed on Eternal Echo.</p>
@@ -494,6 +518,23 @@
             </div>
         </section>
 
+        <section id="support" class="py-16 border-y border-emerald-800/40">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="glass-panel rounded-3xl p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center gap-6">
+                    <div class="flex-1 space-y-2">
+                        <span class="text-xs uppercase font-mono tracking-widest text-gold-400">Sadaqah Jariyah</span>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-white">Help keep the Quran and Duas free</h2>
+                        <p class="text-slate-300 text-sm leading-relaxed max-w-2xl">
+                            Share your details on the donate page, then continue to secure Whop checkout. Your support keeps the servers, translations, and research online.
+                        </p>
+                    </div>
+                    <a href="{{ route('donate') }}" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-emerald-950 font-semibold text-sm shadow-md shadow-gold-500/20 transition-all shrink-0">
+                        Donate
+                    </a>
+                </div>
+            </div>
+        </section>
+
         <section id="links" class="py-16 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="glass-panel rounded-3xl p-6 sm:p-10 relative overflow-hidden">
                 <div class="absolute -right-16 -top-16 w-52 h-52 bg-gold-500/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -558,6 +599,12 @@
                             <button type="button" onclick="toggleQRModal()" class="hover:text-gold-400 flex items-center gap-1">
                                 <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Show QR
                             </button>
+                            <span>•</span>
+                            <a href="{{ route('books.index') }}" class="hover:text-gold-400">Books</a>
+                            <span>•</span>
+                            <a href="{{ route('lectures.index') }}" class="hover:text-gold-400">Lectures</a>
+                            <span>•</span>
+                            <a href="{{ route('competitions.index') }}" class="hover:text-gold-400">Competitions</a>
                             <span>•</span>
                             <a href="{{ route('scholars.index') }}" class="hover:text-gold-400">Scholars</a>
                             <span>•</span>

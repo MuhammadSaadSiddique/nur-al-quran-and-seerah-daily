@@ -76,6 +76,22 @@ class QuranicLensRoleTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_public_researchers_directory_does_not_show_emails(): void
+    {
+        User::create([
+            'name' => 'Public Researcher',
+            'display_name' => 'Public Researcher',
+            'email' => 'secret-researcher@example.com',
+            'password' => bcrypt('password'),
+            'is_researcher' => true,
+        ]);
+
+        $this->get(route('researchers.index'))
+            ->assertOk()
+            ->assertSee('Public Researcher')
+            ->assertDontSee('secret-researcher@example.com');
+    }
+
     public function test_guest_cannot_join_researchers_team_without_login(): void
     {
         $response = $this->post(route('researchers.join'));

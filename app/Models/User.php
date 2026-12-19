@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Arr;
@@ -58,12 +60,15 @@ class User extends Authenticatable
         $forced = Arr::only($attributes, self::FORCE_FILL_ON_CREATE);
         $attributes = Arr::except($attributes, self::FORCE_FILL_ON_CREATE);
 
-        /** @var static $user */
-        $user = static::query()->create($attributes);
+        $defaults = static::newAccountDefaults(
+            (string) ($attributes['email'] ?? ''),
+            isset($attributes['name']) ? (string) $attributes['name'] : null
+        );
 
-        if ($forced !== []) {
-            $user->forceFill($forced)->save();
-        }
+        /** @var static $user */
+        $user = new static();
+        $user->forceFill(array_merge($defaults, $attributes, $forced));
+        $user->save();
 
         return $user;
     }
@@ -104,8 +109,14 @@ class User extends Authenticatable
             }
 
             $actor = Auth::user();
-            if (! $actor || ! $actor->is_admin) {
+            if ($actor && $actor->is_admin) {
+                return;
+            }
+
+            if ($user->isDirty('is_admin')) {
                 $user->is_admin = (bool) $user->getOriginal('is_admin');
+            }
+            if ($user->isDirty('is_researcher')) {
                 $user->is_researcher = (bool) $user->getOriginal('is_researcher');
             }
         });
@@ -218,6 +229,172 @@ class User extends Authenticatable
         return str_ends_with(strtolower(trim($email)), '@students.invalid');
     }
 
+    /**
+     * Open an account for an email that just passed OTP. Password is left empty
+     * so the person can set one later. Populates safe defaults for any NOT NULL
+     * columns that may lack SQL defaults on older schemas, and handles
+     * concurrent double-taps on Verify cleanly.
+     */
+    public static function provisionFromVerifiedEmail(string $email): self
+    {
+        $email = strtolower(trim($email));
+
+        $existing = static::findByEmailInsensitive($email);
+        if ($existing) {
+            return $existing;
+        }
+
+        $attributes = static::newAccountDefaults($email);
+        $instance = new static();
+        try {
+            if (Schema::connection($instance->getConnectionName())->hasColumn($instance->getTable(), 'email_verified_at')) {
+                $attributes['email_verified_at'] = now();
+            }
+        } catch (\Throwable) {
+        }
+
+        try {
+            $user = new static();
+            $user->forceFill($attributes);
+            $user->save();
+
+            return $user;
+        } catch (UniqueConstraintViolationException|QueryException $e) {
+            $existing = static::findByEmailInsensitive($email);
+            if ($existing) {
+                return $existing;
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Build safe initial column values for inserting a new User row across
+     * both fresh and legacy databases (where NOT NULL columns like JSON
+     * stats or password may not have SQL-level defaults).
+     *
+     * @return array<string, mixed>
+     */
+    public static function newAccountDefaults(string $email, ?string $name = null): array
+    {
+        $email = strtolower(trim($email));
+        $localPart = str_contains($email, '@') ? explode('@', $email)[0] : $email;
+        $resolvedName = $name !== null && trim($name) !== ''
+            ? mb_substr(trim($name), 0, 191)
+            : mb_substr($localPart ?: 'User', 0, 191);
+
+        $knownDefaults = [
+            'name' => $resolvedName,
+            'email' => $email,
+            'password' => '',
+            'account_kind' => 'standard',
+            'total_score' => 0,
+            'contribution_points' => 0,
+            'reward_points' => 0,
+            'total_questions' => 0,
+            'streak_count' => 0,
+            'longest_streak' => 0,
+            'streak_history' => [],
+            'seerah_read_count' => 0,
+            'quran_history_read_count' => 0,
+            'seerah_quiz_count' => 0,
+            'completed_paras' => [],
+            'para_mastery' => [],
+            'difficulty_stats' => [],
+            'bookmarked_questions' => [],
+            'seerah_quiz_best_score' => [],
+            'is_admin' => false,
+            'is_researcher' => false,
+        ];
+
+        $instance = new static();
+        $table = $instance->getTable();
+        $schema = Schema::connection($instance->getConnectionName());
+
+        try {
+            $columns = $schema->getColumns($table);
+        } catch (\Throwable) {
+            $columns = [];
+        }
+
+        if ($columns !== []) {
+            $payload = [];
+            $casts = $instance->getCasts();
+
+            foreach ($columns as $column) {
+                $colName = (string) ($column['name'] ?? '');
+                if ($colName === '' || ! empty($column['auto_increment'])) {
+                    continue;
+                }
+
+                if (array_key_exists($colName, $knownDefaults)) {
+                    $payload[$colName] = $knownDefaults[$colName];
+                    continue;
+                }
+
+                if (in_array($colName, ['id', 'created_at', 'updated_at', 'deleted_at'], true)) {
+                    continue;
+                }
+
+                $isNullable = (bool) ($column['nullable'] ?? true);
+                $hasDefault = array_key_exists('default', $column) && $column['default'] !== null;
+                if (! $isNullable && ! $hasDefault) {
+                    $payload[$colName] = static::fallbackDefaultForColumn($column, isset($casts[$colName]));
+                }
+            }
+
+            if ($email !== '' && ! array_key_exists('email', $payload)) {
+                $payload['email'] = $email;
+            }
+
+            return $payload;
+        }
+
+        try {
+            $listing = $schema->getColumnListing($table);
+            if ($listing !== []) {
+                return Arr::only($knownDefaults, $listing);
+            }
+        } catch (\Throwable) {
+        }
+
+        return [
+            'name' => $resolvedName,
+            'email' => $email,
+            'password' => '',
+        ];
+    }
+
+    private static function findByEmailInsensitive(string $email): ?self
+    {
+        return static::query()->where('email', $email)->first()
+            ?? static::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+    }
+
+    private static function fallbackDefaultForColumn(array $column, bool $isCast): mixed
+    {
+        $type = strtolower((string) ($column['type_name'] ?? $column['type'] ?? ''));
+
+        if (str_contains($type, 'json')) {
+            return $isCast ? [] : '[]';
+        }
+        if (str_contains($type, 'bool')) {
+            return false;
+        }
+        if (preg_match('/int|decimal|numeric|float|double|real/', $type) === 1) {
+            return 0;
+        }
+        if ($type === 'date') {
+            return now()->toDateString();
+        }
+        if (str_contains($type, 'time') || str_contains($type, 'year')) {
+            return $type === 'year' ? (int) now()->format('Y') : now();
+        }
+
+        return '';
+    }
+
     public function referredBy()
     {
         return $this->belongsTo(self::class, 'referred_by');
@@ -301,11 +478,15 @@ class User extends Authenticatable
 
         $this->forceFill(['referred_by' => $referrer->id])->save();
 
-        return app(\App\Services\ContributionPoints::class)->award(
+        $points = app(\App\Services\ContributionPoints::class)->award(
             $referrer,
             \App\Services\ContributionPoints::AFFILIATE_SIGNUP,
             'affiliate_signup:'.$this->id
         );
+
+        app(\App\Services\CompetitionScoringService::class)->forAffiliate($referrer, (int) $this->id);
+
+        return $points;
     }
 
     public function quizzes()
@@ -399,6 +580,25 @@ class User extends Authenticatable
         return 'Novice';
     }
 
+    public function hasCompletedDailyDevotion(?string $day = null): bool
+    {
+        try {
+            if (! Schema::hasTable('user_daily_engagements')) {
+                return true;
+            }
+        } catch (\Throwable) {
+            return true;
+        }
+
+        $day = $day ?: now()->toDateString();
+        $engagement = UserDailyEngagement::query()
+            ->where('user_id', $this->id)
+            ->whereDate('engagement_date', $day)
+            ->first();
+
+        return $engagement !== null && $engagement->completedCount() > 0;
+    }
+
     public function checkInStreak(): array
     {
         $today = now()->toDateString();
@@ -414,6 +614,8 @@ class User extends Authenticatable
         $alreadyCheckedInToday = ($lastDate === $today);
 
         if ($alreadyCheckedInToday) {
+            $competitionPoints = app(\App\Services\CompetitionScoringService::class)->syncDailyStreak($this);
+
             return [
                 'status' => 'already_checked_in',
                 'streak_count' => (int) ($this->streak_count ?? 1),
@@ -421,7 +623,22 @@ class User extends Authenticatable
                 'last_streak_date' => $today,
                 'is_active_today' => true,
                 'points_awarded' => 0,
-                'message' => 'Streak already maintained for today!',
+                'competition_points_awarded' => $competitionPoints,
+                'message' => 'Streak already maintained for today!'.app(\App\Services\CompetitionScoringService::class)->awardNote($competitionPoints),
+            ];
+        }
+
+        if (! $this->isChild() && ! $this->hasCompletedDailyDevotion($today)) {
+            $status = $this->getStreakStatus();
+
+            return [
+                'status' => 'needs_activity',
+                'streak_count' => (int) $status['current_streak'],
+                'longest_streak' => (int) $status['longest_streak'],
+                'last_streak_date' => $status['last_streak_date'],
+                'is_active_today' => false,
+                'points_awarded' => 0,
+                'message' => 'Complete a devotion task today to keep your streak.',
             ];
         }
 
@@ -453,6 +670,8 @@ class User extends Authenticatable
         }
 
         $points = app(\App\Services\ContributionPoints::class)->forDailyStreak($this, (int) $this->streak_count, $today);
+        $competitionPoints = app(\App\Services\CompetitionScoringService::class)->forDailyStreak($this, $today);
+        $competitionNote = app(\App\Services\CompetitionScoringService::class)->awardNote($competitionPoints);
 
         return [
             'status' => 'success',
@@ -461,7 +680,8 @@ class User extends Authenticatable
             'last_streak_date' => $today,
             'is_active_today' => true,
             'points_awarded' => $points,
-            'message' => 'Daily streak increased! Keep up your devotion.',
+            'competition_points_awarded' => $competitionPoints,
+            'message' => 'Daily streak increased! Keep up your devotion.'.$competitionNote,
         ];
     }
 

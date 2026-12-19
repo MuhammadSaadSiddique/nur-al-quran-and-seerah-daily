@@ -89,7 +89,7 @@ class KidsGameController extends Controller
 
     public function leaderboard(Request $request): View|RedirectResponse
     {
-        if (!Auth::user()->isChild() || Auth::user()->kidsBand() === 'little') {
+        if (!Auth::user()?->isChild()) {
             return redirect()->route('kids.index');
         }
 

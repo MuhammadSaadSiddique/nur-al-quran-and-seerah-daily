@@ -46,6 +46,27 @@ class ResearchApiTest extends TestCase
             ->assertJsonStructure(['token', 'user' => ['id', 'name', 'email']]);
     }
 
+    public function test_token_generation_does_not_reveal_otp_only_accounts(): void
+    {
+        User::create([
+            'name' => 'OTP User',
+            'email' => 'otp-only@example.com',
+            'password' => '',
+        ]);
+
+        $otpResponse = $this->postJson('/api/token', [
+            'email' => 'otp-only@example.com',
+            'password' => 'anything',
+        ]);
+        $missingResponse = $this->postJson('/api/token', [
+            'email' => 'nobody@example.com',
+            'password' => 'anything',
+        ]);
+
+        $otpResponse->assertStatus(401)->assertJson(['error' => 'Invalid email or password.']);
+        $missingResponse->assertStatus(401)->assertJson(['error' => 'Invalid email or password.']);
+    }
+
     /**
      * Test guest can retrieve approved research content but not pending/rejected content.
      */
@@ -83,7 +104,43 @@ class ResearchApiTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJsonPath('data.0.title', 'Approved Science Analysis')
+            ->assertJsonPath('data.0.requires_login', true)
             ->assertJsonCount(1, 'data');
+    }
+
+    public function test_guest_research_api_hides_full_analysis_content(): void
+    {
+        $user = User::create([
+            'name' => 'Author User',
+            'email' => 'author-full@example.com',
+            'password' => bcrypt('password'),
+        ]);
+
+        $fullContent = str_repeat('Full verse analysis paragraph. ', 20);
+        QuranicLensAnalysis::create([
+            'user_id' => $user->id,
+            'chapter_number' => 1,
+            'verse_number' => 1,
+            'lens_type' => 'science',
+            'title' => 'Long Science Analysis',
+            'content' => $fullContent,
+            'reference_link' => 'https://example.com/full-source',
+            'status' => 'approved',
+        ]);
+
+        $guest = $this->getJson('/api/research');
+        $guest->assertOk()
+            ->assertJsonPath('data.0.requires_login', true)
+            ->assertJsonMissing(['content' => $fullContent])
+            ->assertJsonPath('data.0.reference_link', null);
+        $this->assertLessThan(strlen($fullContent), strlen((string) $guest->json('data.0.content')));
+
+        Sanctum::actingAs($user);
+        $signedIn = $this->getJson('/api/research');
+        $signedIn->assertOk()
+            ->assertJsonPath('data.0.requires_login', false)
+            ->assertJsonPath('data.0.content', $fullContent)
+            ->assertJsonPath('data.0.reference_link', 'https://example.com/full-source');
     }
 
     /**

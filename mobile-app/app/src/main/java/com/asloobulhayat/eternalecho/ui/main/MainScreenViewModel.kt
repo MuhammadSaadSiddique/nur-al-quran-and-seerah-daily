@@ -46,9 +46,7 @@ class MainScreenViewModel(private val dataRepository: DataRepository) : ViewMode
         loadSurahs()
         loadLeaderboard()
         loadInsights()
-        if (AppConfig.IS_LENS_FEATURE_ENABLED) {
-            loadAllConnections()
-        }
+        // Connections load from the Lens tab after login. Guests only see the catalog.
     }
 
     fun loadAllConnections(

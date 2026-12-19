@@ -5,6 +5,8 @@
     <div class="space-y-12 pb-10 animate-fadeIn" x-data="homePage()">
         @include('partials.android-app-prompt', ['tone' => 'light'])
 
+        @include('partials.competition-banner')
+
         {{-- Welcome --}}
         <div class="text-center space-y-4">
             <h2 class="text-3xl font-extrabold text-slate-900 md:text-4xl">
@@ -29,17 +31,9 @@
                         <span class="text-xs text-slate-500 font-bold ml-2">(Best: {{ $homeStreak['longest_streak'] }}d)</span>
                     </p>
                     <p class="text-xs text-slate-500 font-medium">
-                        {{ $homeStreak['is_active_today'] ? '✅ Active today! Keep learning to maintain your streak.' : '⚡ Check-in today to maintain your spiritual streak!' }}
+                        {{ $homeStreak['is_active_today'] ? '✅ Active today! Keep learning to maintain your streak.' : 'Complete a devotion task below to keep your streak.' }}
                     </p>
                 </div>
-                @if(!$homeStreak['is_active_today'])
-                    <form action="{{ route('streak.check-in') }}" method="POST" class="ml-2">
-                        @csrf
-                        <button type="submit" class="bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-xs px-4 py-2 rounded-xl shadow hover:opacity-95 transition-all">
-                            Claim Today's Streak
-                        </button>
-                    </form>
-                @endif
             </div>
         </div>
 
@@ -63,7 +57,7 @@
                 <div class="flex-1 w-full space-y-3 text-left">
                     <div>
                         <h3 class="text-lg font-black text-slate-900 uppercase tracking-wider">Today's Devotion</h3>
-                        <p class="text-xs font-medium text-slate-500">Each task earns {{ \App\Services\ContributionPoints::DAILY_TASK_POINTS }} points. Checking in earns {{ \App\Services\ContributionPoints::STREAK_BASE_POINTS }} points on day 1, plus 1 more for every extra day of your streak, up to {{ \App\Services\ContributionPoints::STREAK_MAX_POINTS }}.</p>
+                        <p class="text-xs font-medium text-slate-500">Each task earns {{ \App\Services\ContributionPoints::DAILY_TASK_POINTS }} points. The first completed task also keeps today's streak and earns {{ \App\Services\ContributionPoints::STREAK_BASE_POINTS }} points on day 1, plus 1 more for every extra day, up to {{ \App\Services\ContributionPoints::STREAK_MAX_POINTS }}.</p>
                     </div>
                     <ul class="space-y-2">
                         @foreach(($engagement['activities'] ?? []) as $key => $activity)
@@ -89,28 +83,28 @@
         <div class="space-y-5">
             <div class="text-center space-y-2">
                 <h3 class="text-2xl font-black text-slate-900">What's new</h3>
-                <p class="text-sm font-medium text-slate-500 max-w-2xl mx-auto">Salah times and the scholars directory are open here. Adhan reminders, nearby mosques, and Quran root-word search are in the Android app.</p>
+                <p class="text-sm font-medium text-slate-500 max-w-2xl mx-auto">Books, lectures, competitions, and salah times are open here. Adhan reminders, nearby mosques, and Quran root-word search are in the Android app.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <a href="{{ route('books.index') }}" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-3 hover:border-emerald-300 transition-all">
+                    <span class="text-2xl">📚</span>
+                    <h4 class="font-black text-slate-900">Books</h4>
+                    <p class="text-xs font-medium text-slate-500 leading-relaxed">Read Islamic books, keep a goal, and join a reading circle.</p>
+                </a>
+                <a href="{{ route('lectures.index') }}" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-3 hover:border-emerald-300 transition-all">
+                    <span class="text-2xl">▶️</span>
+                    <h4 class="font-black text-slate-900">Lectures</h4>
+                    <p class="text-xs font-medium text-slate-500 leading-relaxed">Watch talks from listed speakers, including verse-linked lectures.</p>
+                </a>
+                <a href="{{ route('competitions.index') }}" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-3 hover:border-emerald-300 transition-all">
+                    <span class="text-2xl">🏆</span>
+                    <h4 class="font-black text-slate-900">Competitions</h4>
+                    <p class="text-xs font-medium text-slate-500 leading-relaxed">Join a live challenge and earn points from daily learning.</p>
+                </a>
                 <a href="{{ route('prayer') }}" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-3 hover:border-emerald-300 transition-all">
                     <span class="text-2xl">🕌</span>
                     <h4 class="font-black text-slate-900">Salah times</h4>
                     <p class="text-xs font-medium text-slate-500 leading-relaxed">Today's Fajr, Dhuhr, Asr, Maghrib, and Isha for your location.</p>
-                </a>
-                <a href="{{ route('scholars.index') }}" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-3 hover:border-emerald-300 transition-all">
-                    <span class="text-2xl">🎓</span>
-                    <h4 class="font-black text-slate-900">Scholars</h4>
-                    <p class="text-xs font-medium text-slate-500 leading-relaxed">Fields, sources, and published works of listed scholars.</p>
-                </a>
-                <a href="{{ $playStoreUrl }}" target="_blank" rel="noopener noreferrer" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-3 hover:border-emerald-300 transition-all">
-                    <span class="text-2xl">📍</span>
-                    <h4 class="font-black text-slate-900">Mosques and adhan</h4>
-                    <p class="text-xs font-medium text-slate-500 leading-relaxed">Nearby masajid, jamat times, and exact prayer reminders in the Android app.</p>
-                </a>
-                <a href="{{ $playStoreUrl }}" target="_blank" rel="noopener noreferrer" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-3 hover:border-emerald-300 transition-all">
-                    <span class="text-2xl">🔍</span>
-                    <h4 class="font-black text-slate-900">Root-word search</h4>
-                    <p class="text-xs font-medium text-slate-500 leading-relaxed">Search an Arabic root across the Quran, then open the verse.</p>
                 </a>
             </div>
         </div>
@@ -411,6 +405,8 @@
                 </div>
             </div>
         </div>
+
+        @include('partials.support-community')
 
         {{-- Future Vision & Roadmap --}}
         <div class="bg-white rounded-[3rem] p-10 shadow-xl border border-slate-100 space-y-8">

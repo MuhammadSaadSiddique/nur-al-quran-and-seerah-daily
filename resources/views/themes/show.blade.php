@@ -144,16 +144,16 @@
                 <div class="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-3xl flex items-center justify-center mb-8 animate-bounce shadow-lg shadow-emerald-200/50">
                     <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                 </div>
-                <h3 class="text-3xl font-black text-slate-800 mb-4 tracking-tight">Premium Knowledge Content</h3>
+                <h3 class="text-3xl font-black text-slate-800 mb-4 tracking-tight">Create an account to read the full data</h3>
                 <p class="text-slate-500 max-w-lg mx-auto mb-10 text-lg leading-relaxed">
-                    The questions and detailed insights for this theme are reserved for our community of learners. Sign in to access **comprehensive challenges** related to {{ $theme->name }}.
+                    The questions and detailed insights for this theme open after you create a free account.
                 </p>
                 <div class="flex flex-col sm:flex-row items-center gap-4">
                     <a href="{{ route('login') }}" class="px-12 py-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black transition-all shadow-xl shadow-emerald-500/20">
-                        Sign In to Unlock
+                        Create account
                     </a>
                     <a href="{{ route('login') }}" class="px-12 py-5 bg-white text-slate-700 border border-slate-200 rounded-2xl font-black hover:bg-slate-50 transition-all">
-                        Join Our Community
+                        Sign in
                     </a>
                 </div>
             </div>

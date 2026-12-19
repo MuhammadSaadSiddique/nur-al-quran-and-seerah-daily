@@ -40,6 +40,9 @@
                             @unless($book->is_active)
                                 <p class="text-xs font-black uppercase text-rose-600">Hidden</p>
                             @endunless
+                            @if($book->rights_basis)
+                                <p class="text-xs font-bold text-slate-400">{{ $book->rights_basis === 'open_license' ? 'Open license' : 'Public domain' }}@if($book->published_year) · {{ $book->published_year }}@endif</p>
+                            @endif
                         </td>
                         <td class="p-4 font-bold">{{ $book->total_pages }}</td>
                         <td class="p-4 font-bold">{{ $book->source_kind === 'pdf' ? 'In app' : 'Website' }}</td>

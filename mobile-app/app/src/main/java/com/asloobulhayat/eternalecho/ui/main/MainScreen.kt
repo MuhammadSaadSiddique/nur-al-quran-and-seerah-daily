@@ -19,10 +19,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExitToApp
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -86,6 +84,8 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     initialTab: Int = 0,
     tabRequestId: Int = 0,
+    openHomeFeedback: Boolean = false,
+    onHomeFeedbackConsumed: () -> Unit = {},
     onTabSelected: (Int) -> Unit = {},
     announcementsRequest: Int = 0,
     onRequestParentReturn: () -> Unit = {},
@@ -792,7 +792,7 @@ fun MainScreen(
                     is DeepLinkDestination.Surah ->
                         onItemClick(SurahNavKey(destination.surahNumber, destination.verseNumber))
                     is DeepLinkDestination.Duas ->
-                        onItemClick(DuasRoute)
+                        onItemClick(DuasRoute(destination.category))
                     is DeepLinkDestination.DuaDetail -> {
                         val numId = destination.idOrSlug.toIntOrNull() ?: 0
                         val slug = if (numId == 0) destination.idOrSlug else ""
@@ -818,8 +818,12 @@ fun MainScreen(
                     }
                     is DeepLinkDestination.Salah ->
                         onItemClick(com.asloobulhayat.eternalecho.SalahRoute)
+                    is DeepLinkDestination.Reminders ->
+                        onItemClick(com.asloobulhayat.eternalecho.RemindersRoute)
                     is DeepLinkDestination.Survey ->
                         onItemClick(com.asloobulhayat.eternalecho.SurveyRoute)
+                    is DeepLinkDestination.Competition ->
+                        onItemClick(com.asloobulhayat.eternalecho.CompetitionRoute(destination.slug))
                 }
             }
         )
@@ -881,6 +885,14 @@ fun MainScreen(
                     scope.launch { drawerState.close() }
                     selectedTab = 6
                     onTabSelected(6)
+                },
+                onOpenLectures = {
+                    scope.launch { drawerState.close() }
+                    onItemClick(com.asloobulhayat.eternalecho.LecturesRoute)
+                },
+                onOpenReminders = {
+                    scope.launch { drawerState.close() }
+                    onItemClick(com.asloobulhayat.eternalecho.RemindersRoute)
                 }
             )
         }
@@ -909,12 +921,8 @@ fun MainScreen(
                         }
                     },
                     actions = {
-                        val wideBar = adaptiveInfo.screenWidthDp >= 480.dp
-                        var barMenuOpen by remember { mutableStateOf(false) }
-                        if (wideBar) {
-                            IconButton(onClick = { onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute()) }) {
-                                Icon(Icons.Default.Search, contentDescription = "Word Search")
-                            }
+                        IconButton(onClick = { onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute()) }) {
+                            Icon(Icons.Default.Search, contentDescription = "Word Search")
                         }
                         IconButton(onClick = { showNotificationsSheet = true }) {
                             BadgedBox(
@@ -932,64 +940,13 @@ fun MainScreen(
                                 Icon(Icons.Default.Notifications, contentDescription = "Announcements")
                             }
                         }
-                        if (wideBar) {
-                            IconButton(onClick = { onItemClick(OnboardingRoute) }) {
-                                Icon(Icons.Default.Info, contentDescription = "App Guide")
-                            }
-                            if (isLoggedIn) {
-                                IconButton(
-                                    onClick = { scope.launch { drawerState.open() } },
-                                    modifier = Modifier.padding(end = 8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Person,
-                                        contentDescription = "User Profile & Stats"
-                                    )
-                                }
-                            } else {
-                                Button(
-                                    onClick = { onItemClick(AuthRoute) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.padding(end = 8.dp)
-                                ) {
-                                    Text("Sign In", fontSize = 12.sp)
-                                }
-                            }
-                        } else {
-                            Box {
-                                IconButton(onClick = { barMenuOpen = true }) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
-                                }
-                                DropdownMenu(
-                                    expanded = barMenuOpen,
-                                    onDismissRequest = { barMenuOpen = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Word search") },
-                                        onClick = {
-                                            barMenuOpen = false
-                                            onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute())
-                                        },
-                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("App guide") },
-                                        onClick = {
-                                            barMenuOpen = false
-                                            onItemClick(OnboardingRoute)
-                                        },
-                                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (isLoggedIn) "Profile" else "Sign in") },
-                                        onClick = {
-                                            barMenuOpen = false
-                                            if (isLoggedIn) scope.launch { drawerState.open() } else onItemClick(AuthRoute)
-                                        },
-                                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) }
-                                    )
-                                }
-                            }
+                        IconButton(
+                            onClick = {
+                                if (isLoggedIn) scope.launch { drawerState.open() } else onItemClick(AuthRoute)
+                            },
+                            modifier = Modifier.padding(end = 4.dp)
+                        ) {
+                            Icon(Icons.Default.Person, contentDescription = if (isLoggedIn) "Profile" else "Sign in")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -1015,6 +972,8 @@ fun MainScreen(
                     lastRead = lastRead,
                     readingProgressPercent = dailyEngagement?.progressPercent ?: 0,
                     dailyEngagement = dailyEngagement,
+                    openFeedbackInitially = openHomeFeedback,
+                    onFeedbackOpened = onHomeFeedbackConsumed,
                     onClaimStreakClick = {
                         if (userId > 0) {
                             scope.launch {
@@ -1055,7 +1014,7 @@ fun MainScreen(
                             }
                             "insight" -> selectedTab = 2
                             "dua" -> {
-                                onItemClick(DuasRoute)
+                                onItemClick(DuasRoute())
                                 DailyEngagementStore.markLocal("dua")
                                 if (isLoggedIn) {
                                     scope.launch {
@@ -1080,7 +1039,7 @@ fun MainScreen(
                     onExploreHistoryClick = { selectedTab = 2 },
                     onDeepDiveClick = { selectedTab = 5 },
                     onReadDuasClick = {
-                        onItemClick(DuasRoute)
+                        onItemClick(DuasRoute())
                         DailyEngagementStore.markLocal("dua")
                         if (isLoggedIn) {
                             scope.launch {
@@ -1089,6 +1048,7 @@ fun MainScreen(
                             }
                         }
                     },
+                    onRemindersClick = { onItemClick(com.asloobulhayat.eternalecho.RemindersRoute) },
                     onSalahClick = {
                         onItemClick(com.asloobulhayat.eternalecho.SalahRoute)
                         DailyEngagementStore.markLocal("prayer")
@@ -1112,6 +1072,8 @@ fun MainScreen(
                         selectedTab = 6
                         onTabSelected(6)
                     },
+                    onLecturesClick = { onItemClick(com.asloobulhayat.eternalecho.LecturesRoute) },
+                    onCompetitionClick = { onItemClick(com.asloobulhayat.eternalecho.CompetitionRoute()) },
                     onThemeSettingsClick = { showThemeSettingsDialog = true },
                     onSubmitFeedback = { rating, category, message ->
                         repository.submitAppFeedback(
@@ -1140,10 +1102,13 @@ fun MainScreen(
                     onThemeQuizClick = { onItemClick(ThemeQuizSelection) },
                     onExploreLensClick = { category ->
                         if (AppConfig.IS_LENS_FEATURE_ENABLED) {
-                            viewModel.loadAllConnections(category = category, search = "", page = 1)
+                            if (isLoggedIn) {
+                                viewModel.loadAllConnections(category = category, search = "", page = 1)
+                            }
                             selectedTab = 5
                         }
                     },
+                    onAuthClick = { onItemClick(AuthRoute) },
                     adaptiveInfo = adaptiveInfo
                 )
                 1 -> LeaderboardTab(
@@ -1201,26 +1166,13 @@ fun MainScreen(
                         onDuaClick = { dua -> onItemClick(com.asloobulhayat.eternalecho.DuaDetailRoute(dua.id, dua.slug)) }
                     )
                 }
-                6 -> if (isLoggedIn) {
-                    BooksScreen(
-                        onBack = {},
-                        onRead = { bookId -> onItemClick(BookPdfReaderRoute(bookId)) },
-                        showRootBack = false,
-                    )
-                } else {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.padding(24.dp)
-                        ) {
-                            Text("Sign in to join a book circle.", fontWeight = FontWeight.Bold)
-                            Button(onClick = { onItemClick(AuthRoute) }) {
-                                Text("Sign In")
-                            }
-                        }
-                    }
-                }
+                6 -> BooksScreen(
+                    onBack = {},
+                    onRead = { bookId -> onItemClick(BookPdfReaderRoute(bookId)) },
+                    onAuthClick = { onItemClick(AuthRoute) },
+                    isLoggedIn = isLoggedIn,
+                    showRootBack = false,
+                )
                 5 -> if (AppConfig.IS_LENS_FEATURE_ENABLED) {
                     QuranicLensTab(
                         viewModel = viewModel,
@@ -1247,6 +1199,7 @@ fun SurahsTab(
     onSurahClick: (Surah) -> Unit,
     onThemeQuizClick: () -> Unit,
     onExploreLensClick: (category: String) -> Unit = {},
+    onAuthClick: () -> Unit = {},
     adaptiveInfo: WindowAdaptiveInfo = rememberWindowAdaptiveInfo()
 ) {
     val state by viewModel.surahsState.collectAsStateWithLifecycle()
@@ -1364,6 +1317,7 @@ fun SurahsTab(
 
                             SurahReaderContent(
                                 surahNumber = currentSelectedSurah.number,
+                                onAuthClick = onAuthClick,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -1694,8 +1648,22 @@ fun SeerahItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            val insightLoggedIn = prefs.getInt("user_id", -1) > 0 && !prefs.getString("api_token", null).isNullOrBlank()
+            if (!insightLoggedIn) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Create an account to read the full Seerah and take the Knowledge Check.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = onAuthClick, modifier = Modifier.fillMaxWidth()) {
+                    Text("Create account or sign in", fontWeight = FontWeight.Bold)
+                }
+            }
+
             val qid = event.questionId.ifBlank { "" }
-            if (qid.isNotBlank()) {
+            if (insightLoggedIn && qid.isNotBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = {
@@ -1820,8 +1788,22 @@ fun HistoryItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            val insightLoggedIn = prefs.getInt("user_id", -1) > 0 && !prefs.getString("api_token", null).isNullOrBlank()
+            if (!insightLoggedIn) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Create an account to read the full history and take the Knowledge Check.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = onAuthClick, modifier = Modifier.fillMaxWidth()) {
+                    Text("Create account or sign in", fontWeight = FontWeight.Bold)
+                }
+            }
+
             val qid = event.questionId.ifBlank { "" }
-            if (qid.isNotBlank()) {
+            if (insightLoggedIn && qid.isNotBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = {
@@ -2318,6 +2300,12 @@ fun QuranicLensTab(
     LaunchedEffect(selectedCategory, isLoggedIn) {
         if (selectedCategory == "video" || selectedCategory == "pending") {
             loadInlineContributions()
+        } else if (isLoggedIn) {
+            viewModel.loadAllConnections(
+                category = selectedCategory,
+                search = searchQuery,
+                page = 1
+            )
         }
     }
 
@@ -2604,6 +2592,35 @@ fun QuranicLensTab(
                                 }
                             )
                         }
+                    }
+                }
+            }
+        } else if (!isLoggedIn) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Create an account to read the full verse data",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Word-by-word analysis, Tafsir, Hadith, Seerah, science, history, and scripture connections open after you create a free account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(onClick = onAuthClick) {
+                        Text("Create account or sign in", fontWeight = FontWeight.Bold)
                     }
                 }
             }

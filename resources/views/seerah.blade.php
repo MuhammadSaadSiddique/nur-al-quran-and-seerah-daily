@@ -49,6 +49,12 @@
             </div>
         </div>
 
+        @guest
+            @include('partials.create-account-gate', [
+                'gateTitle' => 'Create an account to read the full Seerah',
+                'gateBody' => 'The complete reflection, knowledge check, and earlier Seerah pages open after you create a free account.',
+            ])
+        @else
         {{-- Quiz Question --}}
         <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 border border-slate-100">
             <div class="mb-6">
@@ -146,6 +152,7 @@
             </a>
         </div>
         @endauth
+        @endguest
     </div>
 @endsection
 

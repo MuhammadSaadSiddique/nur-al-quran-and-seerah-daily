@@ -368,6 +368,7 @@
                     <span class="font-black text-slate-700 uppercase tracking-wider text-[11px]">
                         Meaning & Translation
                     </span>
+                    @auth
                     @if(!empty($dua->word_by_word))
                     <button
                         type="button"
@@ -378,6 +379,7 @@
                         <span x-show="wordMode[{{ $dua->id }}]" x-cloak>Show sentence translation</span>
                     </button>
                     @endif
+                    @endauth
                 </div>
 
                 {{-- Continuous Sentence Translation (Default) --}}
@@ -391,6 +393,7 @@
                 </div>
 
                 {{-- Word-by-Word Matrix (When toggled) --}}
+                @auth
                 @if(!empty($dua->word_by_word))
                 <div x-show="wordMode[{{ $dua->id }}]" x-cloak class="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
                     <div class="text-[11px] font-bold text-slate-400 mb-1">Interactive Word-by-Word Analysis (Hover / Click):</div>
@@ -414,8 +417,10 @@
                     </div>
                 </div>
                 @endif
+                @endauth
 
                 {{-- Expandable Deep Spiritual Commentary & Vocabulary --}}
+                @auth
                 @if($dua->meaning_explanation || $dua->benefits_and_virtues)
                 <div class="border border-slate-100 rounded-2xl overflow-hidden">
                     <button
@@ -456,10 +461,19 @@
                     </div>
                 </div>
                 @endif
+                @endauth
+
+                @guest
+                <div class="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-xs text-slate-600">
+                    Word-by-word meaning, virtues, commentary, and authentic citations open after you
+                    <a href="{{ route('login') }}" class="font-black text-emerald-700 underline">create a free account</a>.
+                </div>
+                @endguest
             </div>
 
             {{-- References & Sunnah Counter Bar --}}
             <div class="pt-4 border-t border-slate-100 space-y-4">
+                @auth
                 {{-- Quran & Hadith References --}}
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="space-y-1">
@@ -511,6 +525,7 @@
                         </button>
                     </div>
                 </div>
+                @endauth
 
                 {{-- Bottom Link to Full Study --}}
                 <div class="flex items-center justify-between pt-2">

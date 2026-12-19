@@ -46,6 +46,25 @@
             @error('total_pages')<span class="text-rose-600 text-xs font-bold">{{ $message }}</span>@enderror
         </label>
         <label class="block space-y-2">
+            <span class="text-xs font-black uppercase tracking-widest text-slate-500">Year first published</span>
+            <input type="number" name="published_year" min="1" max="{{ now()->year }}" value="{{ old('published_year', $book->published_year) }}" required class="w-full p-4 rounded-xl border-2 border-slate-100 font-bold">
+            @error('published_year')<span class="text-rose-600 text-xs font-bold">{{ $message }}</span>@enderror
+        </label>
+        <label class="block space-y-2">
+            <span class="text-xs font-black uppercase tracking-widest text-slate-500">Rights</span>
+            <select name="rights_basis" required class="w-full p-4 rounded-xl border-2 border-slate-100 font-bold">
+                <option value="public_domain" @selected(old('rights_basis', $book->rights_basis ?: 'public_domain') === 'public_domain')">Public domain</option>
+                <option value="open_license" @selected(old('rights_basis', $book->rights_basis) === 'open_license')">Open license</option>
+            </select>
+            @error('rights_basis')<span class="text-rose-600 text-xs font-bold">{{ $message }}</span>@enderror
+        </label>
+        <label class="block space-y-2">
+            <span class="text-xs font-black uppercase tracking-widest text-slate-500">License note</span>
+            <input name="rights_note" value="{{ old('rights_note', $book->rights_note) }}" maxlength="240" placeholder="Required for an open license" class="w-full p-4 rounded-xl border-2 border-slate-100 font-medium">
+            @error('rights_note')<span class="text-rose-600 text-xs font-bold">{{ $message }}</span>@enderror
+            <span class="text-xs font-medium text-slate-400">Public domain is allowed through {{ now()->year - 96 }}. A later book needs an open license. Copyrighted books are refused.</span>
+        </label>
+        <label class="block space-y-2">
             <span class="text-xs font-black uppercase tracking-widest text-slate-500">Book URL</span>
             <input name="source_url" value="{{ old('source_url', $book->source_url) }}" required placeholder="https://" class="w-full p-4 rounded-xl border-2 border-slate-100 font-medium">
             @error('source_url')<span class="text-rose-600 text-xs font-bold">{{ $message }}</span>@enderror

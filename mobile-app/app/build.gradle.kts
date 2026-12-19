@@ -13,8 +13,8 @@ android {
         applicationId = "com.asloobulhayat.eternalecho"
         minSdk = 24
         targetSdk = 37
-        versionCode = 10
-        versionName = "3.2"
+        versionCode = 11
+        versionName = "3.3"
     }
 
     buildTypes {
@@ -102,6 +102,7 @@ dependencies {
   implementation(libs.androidx.window)
   implementation(libs.androidx.compose.material3.windowsizeclass)
   implementation(libs.androidx.work.runtime.ktx)
+  implementation("androidx.webkit:webkit:1.14.0")
     implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-crashlytics")

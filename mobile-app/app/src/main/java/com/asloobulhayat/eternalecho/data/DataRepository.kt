@@ -19,6 +19,10 @@ interface DataRepository {
     suspend fun searchQuran(query: String, page: Int = 1, size: Int = 20): QuranSearchPage =
         QuranSearchPage(query, 0, 1, 1, emptyList())
     suspend fun getLeaderboard(): List<LeaderboardUser>
+    suspend fun getCompetitionCurrent(slug: String? = null): Result<CompetitionSnapshot> =
+        Result.failure(Exception("Competition is unavailable."))
+    suspend fun getCompetitionLeaderboard(slug: String? = null): Result<List<CompetitionRank>> =
+        Result.success(emptyList())
     suspend fun getInsights(
         seerahPage: Int = 0,
         historyPage: Int = 0,
@@ -32,6 +36,8 @@ interface DataRepository {
     suspend fun register(name: String, email: String, password: String): UserSession
     suspend fun requestOtp(email: String): Boolean
     suspend fun verifyOtp(email: String, otp: String): UserSessionOtpResponse
+    suspend fun verifyOtp(email: String, otp: String, affiliateCode: String?): UserSessionOtpResponse =
+        verifyOtp(email, otp)
     suspend fun setPassword(userId: Int, password: String): Boolean
     suspend fun changePassword(userId: Int, password: String, currentPassword: String = ""): Boolean
     suspend fun logout(): Boolean = true
@@ -72,6 +78,11 @@ interface DataRepository {
     suspend fun getDailyEngagement(userId: Int): Result<DailyEngagement> = Result.success(DailyEngagement())
     suspend fun markEngagement(userId: Int, activity: String): Result<DailyEngagement> = Result.success(DailyEngagement())
     suspend fun markInsight(userId: Int, type: String, insightId: String): Result<DailyEngagement?> = Result.success(null)
+    suspend fun getLinkedLectures(
+        surahNumber: Int? = null,
+        verseNumber: Int? = null,
+        query: String = ""
+    ): List<LectureItem> = emptyList()
     suspend fun getResearchContributions(
         tab: String = "published",
         category: String = "all",
@@ -159,6 +170,14 @@ class DefaultDataRepository : DataRepository {
         return ApiClient.fetchLeaderboard()
     }
 
+    override suspend fun getCompetitionCurrent(slug: String?): Result<CompetitionSnapshot> {
+        return ApiClient.fetchCompetitionCurrent(slug)
+    }
+
+    override suspend fun getCompetitionLeaderboard(slug: String?): Result<List<CompetitionRank>> {
+        return ApiClient.fetchCompetitionLeaderboard(slug)
+    }
+
     override suspend fun getInsights(
         seerahPage: Int,
         historyPage: Int,
@@ -194,6 +213,10 @@ class DefaultDataRepository : DataRepository {
 
     override suspend fun verifyOtp(email: String, otp: String): UserSessionOtpResponse {
         return ApiClient.verifyOtp(email, otp)
+    }
+
+    override suspend fun verifyOtp(email: String, otp: String, affiliateCode: String?): UserSessionOtpResponse {
+        return ApiClient.verifyOtp(email, otp, affiliateCode)
     }
 
     override suspend fun setPassword(userId: Int, password: String): Boolean {
@@ -423,6 +446,19 @@ class DefaultDataRepository : DataRepository {
             submitterEmail = submitterEmail,
             userId = userId
         )
+    }
+
+    override suspend fun getLinkedLectures(
+        surahNumber: Int?,
+        verseNumber: Int?,
+        query: String
+    ): List<LectureItem> {
+        return ApiClient.fetchLectures(
+            query = query,
+            surahNumber = surahNumber,
+            verseNumber = verseNumber,
+            linkedOnly = true
+        ).first
     }
 
     override suspend fun getResearchContributions(

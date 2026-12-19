@@ -269,13 +269,19 @@ try {
     if (!function_exists('calculate_user_streak')) {
         function calculate_user_streak($pdo, $userId, $shouldCheckIn = false) {
             try {
-                $stmt = $pdo->prepare("SELECT id, streak_count, longest_streak, last_streak_date, streak_history FROM users WHERE id = :id");
+                $stmt = $pdo->prepare("SELECT id, streak_count, longest_streak, last_streak_date, streak_history, account_kind FROM users WHERE id = :id");
                 $stmt->execute(['id' => $userId]);
                 $user = $stmt->fetch();
             } catch (Exception $e) {
-                $stmt = $pdo->prepare("SELECT id FROM users WHERE id = :id");
-                $stmt->execute(['id' => $userId]);
-                $user = $stmt->fetch();
+                try {
+                    $stmt = $pdo->prepare("SELECT id, streak_count, longest_streak, last_streak_date, streak_history FROM users WHERE id = :id");
+                    $stmt->execute(['id' => $userId]);
+                    $user = $stmt->fetch();
+                } catch (Exception $e) {
+                    $stmt = $pdo->prepare("SELECT id FROM users WHERE id = :id");
+                    $stmt->execute(['id' => $userId]);
+                    $user = $stmt->fetch();
+                }
             }
             if (!$user) {
                 return null;
@@ -292,7 +298,42 @@ try {
             $pointsAwarded = 0;
 
             if ($shouldCheckIn) {
+                if ($isActiveToday) {
+                    $eloquentUser = \App\Models\User::find($userId);
+                    if ($eloquentUser) {
+                        app(\App\Services\CompetitionScoringService::class)->syncDailyStreak($eloquentUser);
+                    }
+                }
                 if (!$isActiveToday) {
+                    $isChild = (($user['account_kind'] ?? '') === 'child');
+                    $hasDevotion = $isChild;
+                    if (!$hasDevotion) {
+                        try {
+                            $eng = $pdo->prepare("SELECT activities FROM user_daily_engagements WHERE user_id = :id AND engagement_date = :d LIMIT 1");
+                            $eng->execute(['id' => $userId, 'd' => $today]);
+                            $row = $eng->fetch();
+                            $acts = $row ? json_decode($row['activities'] ?? '[]', true) : [];
+                            $hasDevotion = is_array($acts) && count(array_filter($acts)) > 0;
+                        } catch (Exception $e) {
+                            $hasDevotion = true;
+                        }
+                    }
+                    if (!$hasDevotion) {
+                        if ($lastDate && $lastDate < $yesterday) {
+                            $currentStreak = 0;
+                        }
+
+                        return [
+                            'current_streak' => $currentStreak,
+                            'longest_streak' => $longestStreak,
+                            'is_active_today' => false,
+                            'last_streak_date' => $lastDate,
+                            'streak_history' => $history,
+                            'points_awarded' => 0,
+                            'needs_activity' => true,
+                        ];
+                    }
+
                     if ($lastDate === $yesterday) {
                         $currentStreak++;
                     } else {
@@ -327,6 +368,8 @@ try {
                     $eloquentUser = \App\Models\User::find($userId);
                     if ($eloquentUser) {
                         $pointsAwarded = app(\App\Services\ContributionPoints::class)->forDailyStreak($eloquentUser, $currentStreak, $today);
+                        $eloquentUser->refresh();
+                        app(\App\Services\CompetitionScoringService::class)->forDailyStreak($eloquentUser, $today);
                     }
                 }
             } else {
@@ -441,6 +484,10 @@ try {
         'delete_account',
         'submit_quiz',
         'check_answer',
+        'connections',
+        'all_connections',
+        'theme_quiz',
+        'grand_quiz',
         'daily_engagement',
         'mark_engagement',
         'toggle_surah',
@@ -1084,7 +1131,7 @@ try {
                     if ($description === '') {
                         $description = 'Reflection context is not available for this older question.';
                     }
-                    $events[] = [
+                    $events[] = \App\Support\GuestReadingGate::previewInsightEvent([
                         'id' => (int) ($row['id'] ?? 0),
                         'title' => $title,
                         'description' => $description,
@@ -1097,7 +1144,7 @@ try {
                         'is_read' => ($user && $questionId !== '')
                             ? $user->isInsightRead($markType, $questionId)
                             : false,
-                    ];
+                    ], (bool) $user);
                 }
                 return $events;
             };
@@ -1208,9 +1255,21 @@ try {
                 $stmtHist->execute();
                 $historyEvents = $stmtHist->fetchAll();
 
+                $fullInsightReading = (bool) $insightUser;
+                if (! $fullInsightReading) {
+                    foreach ($seeratEvents as &$event) {
+                        $event = \App\Support\GuestReadingGate::previewInsightEvent($event, false);
+                    }
+                    unset($event);
+                    foreach ($historyEvents as &$event) {
+                        $event = \App\Support\GuestReadingGate::previewInsightEvent($event, false);
+                    }
+                    unset($event);
+                }
+
                 $randFunc = $isSqlite ? 'RANDOM()' : 'RAND()';
                 $attachInsightQuestions = static function (array $events, string $questionType) use ($pdo, $randFunc, $insightUser): array {
-                    if ($events === []) {
+                    if ($events === [] || ! $insightUser) {
                         return $events;
                     }
                     $needed = count($events);
@@ -1430,10 +1489,24 @@ try {
                 break;
             }
 
+            $loginIp = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
+            $loginKey = 'mobile-login:'.sha1($email.'|'.$loginIp);
+            $loginIpKey = 'mobile-login-ip:'.$loginIp;
+            if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($loginKey, 5)
+                || \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($loginIpKey, 20)) {
+                http_response_code(429);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'Too many login attempts. Please try again later.',
+                ]);
+                break;
+            }
+
             $userModel = \App\Models\User::where('email', $email)->first();
 
             if ($userModel && !empty($userModel->password)
                 && \Illuminate\Support\Facades\Hash::check($password, $userModel->password)) {
+                \Illuminate\Support\Facades\RateLimiter::clear($loginKey);
                 $streak = calculate_user_streak($pdo, $userModel->id, true);
                 $token = \App\Services\MobileApiAuthService::issueToken($userModel);
                 $userModel->ensureAffiliateCode();
@@ -1454,6 +1527,8 @@ try {
                     ]
                 ]);
             } else {
+                \Illuminate\Support\Facades\RateLimiter::hit($loginKey, 60);
+                \Illuminate\Support\Facades\RateLimiter::hit($loginIpKey, 60);
                 echo json_encode([
                     'status' => 'error',
                     'message' => 'Invalid email or password.'
@@ -1478,6 +1553,17 @@ try {
                 break;
             }
 
+            $cooldownRemaining = \App\Services\OtpRateLimiter::resendCooldownRemaining($email);
+            if ($cooldownRemaining > 0) {
+                http_response_code(429);
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => "Please wait {$cooldownRemaining} seconds before requesting a new code.",
+                    'retry_after' => $cooldownRemaining,
+                ]);
+                break;
+            }
+
             if (\App\Services\OtpRateLimiter::tooManyRequests($email, 'request')) {
                 http_response_code(429);
                 echo json_encode([
@@ -1488,8 +1574,9 @@ try {
             }
 
             try {
-                \App\Services\OtpService::issueAndSend($email, 5);
+                $otpResult = \App\Services\OtpService::issueAndSend($email, 15);
                 \App\Services\OtpRateLimiter::hit($email, 'request');
+                \App\Services\OtpRateLimiter::startResendCooldown($email);
             } catch (\RuntimeException $e) {
                 http_response_code(503);
                 echo json_encode([
@@ -1499,10 +1586,18 @@ try {
                 break;
             }
 
-            echo json_encode([
+            $otpPayload = [
                 'status' => 'success',
-                'message' => 'Verification code sent successfully.'
-            ]);
+                'message' => !empty($otpResult['delivered'])
+                    ? 'Verification code sent successfully.'
+                    : 'Mail failed locally. Use the debug code shown in the app.',
+                'retry_after' => \App\Services\OtpRateLimiter::RESEND_COOLDOWN_SECONDS,
+            ];
+            if (app()->isLocal()) {
+                $otpPayload['debug_otp'] = $otpResult['otp'] ?? null;
+                $otpPayload['mail_delivered'] = (bool) ($otpResult['delivered'] ?? false);
+            }
+            echo json_encode($otpPayload);
             break;
 
         case 'verify_otp':
@@ -1526,31 +1621,74 @@ try {
                 break;
             }
 
-            if (!\App\Services\OtpService::verify($email, $otp)) {
+            if (!\App\Services\OtpService::verify($email, $otp, false)) {
                 \App\Services\OtpRateLimiter::hit($email, 'verify');
                 echo json_encode([
                     'status' => 'error',
-                    'message' => 'Invalid or expired verification code.'
+                    'message' => 'Invalid or expired verification code.',
+                    'retry_after' => \App\Services\OtpRateLimiter::resendCooldownRemaining($email),
                 ]);
                 break;
             }
 
             \App\Services\OtpRateLimiter::clearVerifyAttempts($email);
 
-            $user = \App\Models\User::firstOrCreate(
-                ['email' => $email],
-                ['name' => explode('@', $email)[0]]
-            );
-
-            $invite = trim((string) ($requestData['affiliate_code'] ?? $requestData['ref'] ?? ''));
-            if ($user->wasRecentlyCreated && $invite !== '') {
-                $user->claimAffiliate($invite);
+            try {
+                $user = \App\Models\User::provisionFromVerifiedEmail($email);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('OTP verified but account could not be opened', [
+                    'email' => $email,
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+                http_response_code(500);
+                $fail = [
+                    'status' => 'error',
+                    'message' => 'Your code is correct, but the account could not be opened. Please try again.',
+                ];
+                if (app()->isLocal()) {
+                    $fail['debug_error'] = $e->getMessage();
+                }
+                echo json_encode($fail);
+                break;
             }
-            $user->ensureAffiliateCode();
 
-            $streak = calculate_user_streak($pdo, $user->id, true);
-            $user->refresh();
-            $token = \App\Services\MobileApiAuthService::issueToken($user);
+            try {
+                $invite = trim((string) ($requestData['affiliate_code'] ?? $requestData['ref'] ?? ''));
+                if ($user->wasRecentlyCreated && $invite !== '') {
+                    $user->claimAffiliate($invite);
+                }
+                $user->ensureAffiliateCode();
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Affiliate setup failed after mobile OTP', [
+                    'email' => $email,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            try {
+                $streak = calculate_user_streak($pdo, $user->id, true);
+                $user->refresh();
+                $token = \App\Services\MobileApiAuthService::issueToken($user);
+                \App\Services\OtpService::consume($email);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('OTP account opened but mobile token failed', [
+                    'email' => $email,
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+                http_response_code(500);
+                $fail = [
+                    'status' => 'error',
+                    'message' => 'Your account is ready, but sign-in could not finish. Please try again.',
+                ];
+                if (app()->isLocal()) {
+                    $fail['debug_error'] = $e->getMessage();
+                }
+                echo json_encode($fail);
+                break;
+            }
 
             echo json_encode([
                 'status' => 'success',
@@ -2110,6 +2248,53 @@ try {
             ]);
             break;
 
+        case 'competition_current':
+            $scoring = app(\App\Services\CompetitionScoringService::class);
+            $slug = trim((string) ($requestData['slug'] ?? $_GET['slug'] ?? ''));
+            $competition = $slug !== ''
+                ? \App\Models\Competition::query()->where('slug', $slug)->first()
+                : $scoring->featured();
+            if (!$competition) {
+                echo json_encode(['status' => 'error', 'message' => 'No competition is available right now.']);
+                break;
+            }
+            $viewer = \App\Services\MobileApiAuthService::userFromRequest();
+            echo json_encode([
+                'status' => 'success',
+                'data' => $scoring->present($competition, $viewer, 10),
+                'competitions' => $scoring->allOrdered()->map(fn ($item) => [
+                    'slug' => $item->slug,
+                    'title' => $item->title,
+                    'status' => $item->statusLabel(),
+                    'starts_at' => $item->starts_at?->toIso8601String(),
+                    'ends_at' => $item->ends_at?->toIso8601String(),
+                ])->values(),
+            ]);
+            break;
+
+        case 'competition_leaderboard':
+            $scoring = app(\App\Services\CompetitionScoringService::class);
+            $slug = trim((string) ($requestData['slug'] ?? $_GET['slug'] ?? ''));
+            $competition = $slug !== ''
+                ? \App\Models\Competition::query()->where('slug', $slug)->first()
+                : $scoring->featured();
+            if (!$competition) {
+                echo json_encode(['status' => 'error', 'message' => 'No competition is available right now.']);
+                break;
+            }
+            $limit = isset($requestData['limit']) && is_numeric($requestData['limit'])
+                ? min(50, max(1, (int) $requestData['limit']))
+                : 10;
+            echo json_encode([
+                'status' => 'success',
+                'data' => [
+                    'slug' => $competition->slug,
+                    'title' => $competition->title,
+                    'leaderboard' => $scoring->leaderboard($competition, $limit),
+                ],
+            ]);
+            break;
+
         case 'leaderboard':
             $pointsSelect = \Illuminate\Support\Facades\Schema::hasColumn('users', 'contribution_points')
                 ? ', contribution_points'
@@ -2249,18 +2434,10 @@ try {
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
             $duas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $fullDuaReading = (bool) \App\Services\MobileApiAuthService::userFromRequest();
 
-            // Format JSON fields and booleans
             foreach ($duas as &$d) {
-                $d['id'] = (int)$d['id'];
-                $d['is_featured'] = (bool)$d['is_featured'];
-                $d['repeat_count'] = (int)($d['repeat_count'] ?? 1);
-                $d['order'] = (int)($d['order'] ?? 0);
-                if (!empty($d['surah_number'])) $d['surah_number'] = (int)$d['surah_number'];
-                if (!empty($d['verse_number'])) $d['verse_number'] = (int)$d['verse_number'];
-                if (!empty($d['word_by_word']) && is_string($d['word_by_word'])) {
-                    $d['word_by_word'] = json_decode($d['word_by_word'], true);
-                }
+                $d = \App\Models\Dua::formatMobileApiRow($d, $fullDuaReading);
             }
             unset($d);
 
@@ -2303,15 +2480,10 @@ try {
                 break;
             }
 
-            $dua['id'] = (int)$dua['id'];
-            $dua['is_featured'] = (bool)$dua['is_featured'];
-            $dua['repeat_count'] = (int)($dua['repeat_count'] ?? 1);
-            $dua['order'] = (int)($dua['order'] ?? 0);
-            if (!empty($dua['surah_number'])) $dua['surah_number'] = (int)$dua['surah_number'];
-            if (!empty($dua['verse_number'])) $dua['verse_number'] = (int)$dua['verse_number'];
-            if (!empty($dua['word_by_word']) && is_string($dua['word_by_word'])) {
-                $dua['word_by_word'] = json_decode($dua['word_by_word'], true);
-            }
+            $dua = \App\Models\Dua::formatMobileApiRow(
+                $dua,
+                (bool) \App\Services\MobileApiAuthService::userFromRequest()
+            );
 
             echo json_encode([
                 'status' => 'success',
@@ -2673,6 +2845,7 @@ try {
             $newContribId = (int)$pdo->lastInsertId();
             $engagement = mobile_engagement_record($userId, \App\Models\UserDailyEngagement::ACTIVITY_CONTRIBUTE);
             $points = app(\App\Services\ContributionPoints::class)->forResearch($authUser, $category, $newContribId);
+            app(\App\Services\CompetitionScoringService::class)->forResearch($authUser, $category, $newContribId);
 
             echo json_encode([
                 'status' => 'success',
@@ -2858,12 +3031,20 @@ try {
             $feedbackId = (int)$pdo->lastInsertId();
             $feedbackPoints = 0;
             $rewardPoints = 0;
+            $competitionPoints = 0;
+            $competitionNote = '';
             if ($authForFeedback) {
                 $feedbackPoints = app(\App\Services\ContributionPoints::class)->forAppFeedback($authForFeedback);
+                $scoring = app(\App\Services\CompetitionScoringService::class);
+                $competitionPoints = $scoring->forAppFeedback($authForFeedback, $message);
+                $competitionNote = $scoring->awardNote($competitionPoints);
+                if ($competitionPoints <= 0 && trim((string) $message) === '' && $scoring->live()) {
+                    $competitionNote = ' Add a message to earn competition points.';
+                }
                 $authForFeedback->refresh();
                 $rewardPoints = (int) ($authForFeedback->reward_points ?? 0);
             }
-            $feedbackNote = \App\Services\ContributionPoints::rewardNote($feedbackPoints);
+            $feedbackNote = trim(\App\Services\ContributionPoints::rewardNote($feedbackPoints).$competitionNote);
 
             echo json_encode([
                 'status' => 'success',
@@ -2874,6 +3055,7 @@ try {
                     'rating' => $rating,
                     'category' => $category,
                     'points_awarded' => $feedbackPoints,
+                    'competition_points_awarded' => $competitionPoints,
                     'reward_points' => $rewardPoints,
                 ]
             ]);

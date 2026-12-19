@@ -82,7 +82,18 @@ class CategoryController extends Controller
             $query->where('type', $type);
         }
 
-        $categories = $query->orderBy('type')->orderBy('name')->get();
+        $categories = $query->orderBy('type')->orderBy('name')->get()
+            ->map(fn (Category $category) => $category->only([
+                'id',
+                'name',
+                'slug',
+                'type',
+                'emoji',
+                'description',
+                'is_active',
+                'status',
+            ]))
+            ->values();
 
         return response()->json([
             'status' => 'success',

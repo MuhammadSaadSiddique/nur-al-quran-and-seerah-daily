@@ -20,6 +20,7 @@ data class KidsRankRow(
     val classLabel: String,
     val timeMs: Long,
     val stars: Int,
+    val playerId: Int = 0,
 )
 
 object KidsRemote {
@@ -84,6 +85,7 @@ object KidsRemote {
                         classLabel = row.getString("class_label"),
                         timeMs = row.getLong("time_ms"),
                         stars = row.getInt("stars"),
+                        playerId = row.optInt("player_id"),
                     )
                 )
             }

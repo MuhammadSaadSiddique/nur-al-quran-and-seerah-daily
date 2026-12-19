@@ -322,8 +322,7 @@ fun ThemeSelectionScreen(
 
     fun checkAndLaunch(action: () -> Unit) {
         val currentIsLoggedIn = prefs.getInt("user_id", -1) != -1
-        val currentCompleted = prefs.getInt("completed_quizzes", 0)
-        if (!currentIsLoggedIn && currentCompleted >= 1) {
+        if (!currentIsLoggedIn) {
             showLimitDialog = true
         } else {
             action()
@@ -334,7 +333,7 @@ fun ThemeSelectionScreen(
         AlertDialog(
             onDismissRequest = { showLimitDialog = false },
             title = { Text("Login Required") },
-            text = { Text("You have completed 1 free guest quiz. Please sign in or create an account to unlock unlimited quizzes!") },
+            text = { Text("Create a free account or sign in to take quizzes and read the full data.") },
             confirmButton = {
                 Button(onClick = {
                     showLimitDialog = false
@@ -755,11 +754,37 @@ fun PlayThemeQuizScreen(
     val isLoggedIn = userId != -1
     var showLimitDialog by remember { mutableStateOf(false) }
 
+    if (!isLoggedIn) {
+        Box(modifier = modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Create an account to take this quiz",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Quiz questions and full study data open after you create a free account.",
+                    color = Color(0xFFD1FAE5),
+                    textAlign = TextAlign.Center
+                )
+                Button(onClick = onAuthClick, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))) {
+                    Text("Create account or sign in", fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = onBackClick) {
+                    Text("Go back", color = Color.White)
+                }
+            }
+        }
+        return
+    }
+
     if (showLimitDialog) {
         AlertDialog(
             onDismissRequest = { showLimitDialog = false },
             title = { Text("Quiz Limit Reached") },
-            text = { Text("You have completed 1 free guest quiz. Sign up or log in now to unlock unlimited quizzes and keep track of your scores!") },
+            text = { Text("Create a free account or sign in to take quizzes and keep track of your scores.") },
             confirmButton = {
                 Button(onClick = {
                     showLimitDialog = false
@@ -1148,8 +1173,7 @@ fun PlayThemeQuizScreen(
                                 Button(
                                     onClick = {
                                         val currentUserId = prefs.getInt("user_id", -1)
-                                        val currentCompleted = prefs.getInt("completed_quizzes", 0)
-                                        if (currentUserId == -1 && currentCompleted >= 1) {
+                                        if (currentUserId == -1) {
                                             showLimitDialog = true
                                         } else {
                                             viewModel.resetQuiz()

@@ -17,6 +17,9 @@
                 <h2 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-none">The Eternal Echo</h2>
                 <p class="text-slate-500 font-bold uppercase text-[10px] tracking-[0.2em] mt-2">Spiritual Knowledge Journey
                 </p>
+                <p class="text-slate-600 text-sm font-medium leading-relaxed pt-2">
+                    Create a free account to read the full Quran analysis, duas, Seerah, and research.
+                </p>
             </div>
 
             @if(session('affiliate_code'))
@@ -45,8 +48,9 @@
                 <p class="text-emerald-800 font-black uppercase text-[10px] tracking-widest">Opening Portal...</p>
             </div>
 
-            {{-- OTP Phase: Email Input --}}
-            <form x-show="!loading && phase === 'email' && method === 'otp'" @submit.prevent="requestOtp" class="space-y-5">
+            {{-- OTP Phase: Email Input. Kept out of the page while hidden so a saved login cannot overwrite this address. --}}
+            <template x-if="!loading && phase === 'email' && method === 'otp'">
+            <form @submit.prevent="requestOtp" class="space-y-5">
                 <div class="space-y-1">
                     <label class="text-[10px] font-black uppercase text-slate-400 ml-1">Email</label>
                     <input type="email" x-model="email" placeholder="your@email.com" enterkeyhint="send"
@@ -73,9 +77,11 @@
                             <span>Login with Quran.com</span>
                         </a>-->
             </form>
+            </template>
 
-            {{-- Password Phase: Email & Password Input --}}
-            <form x-show="!loading && phase === 'email' && method === 'password'" @submit.prevent="submitPassword"
+            {{-- Password form is not mounted during OTP, so the browser cannot autofill an old account over a new email. --}}
+            <template x-if="!loading && phase === 'email' && method === 'password'">
+            <form @submit.prevent="submitPassword"
                 class="space-y-5">
                 <div class="space-y-4">
                     <div class="space-y-1">
@@ -106,6 +112,7 @@
                     OTP first and set a password in your Profile.
                 </p>
             </form>
+            </template>
 
             {{-- OTP Code Verification Phase --}}
             <form x-show="!loading && phase === 'otp'" @submit.prevent="verifyOtp" class="space-y-6 animate-fadeIn">
@@ -113,21 +120,30 @@
                     <p class="text-emerald-800 text-sm font-bold leading-relaxed italic" x-text="'\"' + welcome + ' \"'">
                         A verification code has been sent to Email
                     </p>
+                    <p class="text-emerald-900 text-sm font-black mt-2 break-all" x-text="otpEmail"></p>
                 </div>
                 <div class="space-y-2">
                     <label
                         class="text-[10px] font-black uppercase text-slate-400 text-center block tracking-widest">Verification
                         Code</label>
-                    <input type="text" x-model="otp" placeholder="000000" maxlength="6" inputmode="numeric"
-                        autocomplete="one-time-code" enterkeyhint="done"
+                    <input type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done"
+                        placeholder="000000" :value="otp"
+                        @input="otp = $event.target.value.replace(/\D/g, '').slice(0, 6)"
                         class="w-full p-4 sm:p-5 rounded-2xl bg-slate-50 border-2 border-slate-100 text-center text-3xl sm:text-4xl tracking-[0.4em] font-black text-slate-900 placeholder:tracking-normal placeholder:font-bold placeholder:text-slate-200">
                 </div>
                 <p x-show="error" class="text-rose-500 text-sm font-bold text-center" x-text="error"></p>
+                <p x-show="resendNotice" class="text-emerald-700 text-xs font-bold text-center" x-text="resendNotice"></p>
                 <button type="submit"
                     class="w-full bg-emerald-600 text-white py-4 sm:py-5 rounded-2xl font-black text-lg shadow-xl shadow-emerald-100 hover:bg-emerald-700 transition-all active:scale-[0.98]">
                     Verify & Enter
                 </button>
-                <button type="button" @click="phase = 'email'; error = ''"
+                <button type="button" @click="resendOtp" :disabled="loading || resendCooldown > 0"
+                    :class="resendCooldown > 0 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
+                    class="w-full py-3.5 rounded-2xl font-bold text-sm transition-all">
+                    <span x-show="resendCooldown > 0" x-text="'Resend code in ' + resendCooldown + 's'"></span>
+                    <span x-show="resendCooldown <= 0">Resend Verification Code</span>
+                </button>
+                <button type="button" @click="phase = 'email'; error = ''; resendNotice = ''"
                     class="w-full text-slate-400 font-black uppercase text-[10px] tracking-[0.2em] hover:text-rose-600 transition-colors">
                     Back to Entry Form
                 </button>
@@ -185,6 +201,7 @@
                 phase: 'email',
                 method: 'otp', // 'otp' or 'password'
                 email: '',
+                otpEmail: '',
                 password: '',
                 otp: '',
                 newPassword: '',
@@ -192,14 +209,41 @@
                 welcome: 'Welcome back to your spiritual journey.',
                 loading: false,
                 error: '',
+                resendNotice: '',
+                resendCooldown: 0,
+                resendTimerId: null,
+
+                startResendTimer(seconds = 60) {
+                    if (this.resendTimerId) {
+                        clearInterval(this.resendTimerId);
+                        this.resendTimerId = null;
+                    }
+                    const initial = Math.max(0, parseInt(seconds, 10) || 0);
+                    this.resendCooldown = initial;
+                    if (initial <= 0) {
+                        return;
+                    }
+                    this.resendTimerId = setInterval(() => {
+                        if (this.resendCooldown > 1) {
+                            this.resendCooldown -= 1;
+                        } else {
+                            this.resendCooldown = 0;
+                            clearInterval(this.resendTimerId);
+                            this.resendTimerId = null;
+                        }
+                    }, 1000);
+                },
 
                 async requestOtp() {
-                    if (!this.email || !this.email.includes('@')) {
+                    const email = (this.email || '').trim().toLowerCase();
+                    if (!email || !email.includes('@')) {
                         alert('Valid email required.');
                         return;
                     }
+                    this.otpEmail = email;
                     this.loading = true;
                     this.error = '';
+                    this.resendNotice = '';
                     try {
                         const res = await fetch('/otp/request', {
                             method: 'POST',
@@ -208,15 +252,23 @@
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                                 'Accept': 'application/json',
                             },
-                            body: JSON.stringify({ email: this.email }),
+                            body: JSON.stringify({ email: email }),
                         });
                         const data = await res.json();
                         if (data.success) {
                             this.welcome = data.welcome || this.welcome;
+                            if (data.mail_delivered === false && data.debug_otp) {
+                                this.otp = String(data.debug_otp);
+                            }
                             this.phase = 'otp';
+                            this.startResendTimer(data.retry_after ?? 60);
                             alert(data.message);
                         } else {
-                            alert('Failed to send OTP. Please try again.');
+                            if (typeof data.retry_after === 'number' && data.retry_after > 0) {
+                                this.startResendTimer(data.retry_after);
+                            }
+                            const validation = data.errors && data.errors.email && data.errors.email[0];
+                            alert(data.error || validation || data.message || 'Failed to send OTP. Please try again.');
                         }
                     } catch (e) {
                         alert('Request failed. Check your connection.');
@@ -224,9 +276,52 @@
                     this.loading = false;
                 },
 
+                async resendOtp() {
+                    if (this.loading || this.resendCooldown > 0) {
+                        return;
+                    }
+                    const email = (this.otpEmail || this.email || '').trim().toLowerCase();
+                    if (!email || !email.includes('@')) {
+                        this.error = 'Valid email required.';
+                        return;
+                    }
+                    this.loading = true;
+                    this.error = '';
+                    this.resendNotice = '';
+                    try {
+                        const res = await fetch('/otp/request', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                                'Accept': 'application/json',
+                            },
+                            body: JSON.stringify({ email: email }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            this.otp = (data.mail_delivered === false && data.debug_otp)
+                                ? String(data.debug_otp)
+                                : '';
+                            this.resendNotice = data.message || 'A new verification code has been sent.';
+                            this.startResendTimer(data.retry_after ?? 60);
+                        } else {
+                            if (typeof data.retry_after === 'number') {
+                                this.startResendTimer(data.retry_after);
+                            }
+                            const validation = data.errors && data.errors.email && data.errors.email[0];
+                            this.error = data.error || validation || data.message || 'Please wait before requesting another code.';
+                        }
+                    } catch (e) {
+                        this.error = 'Request failed. Check your connection.';
+                    }
+                    this.loading = false;
+                },
+
                 async verifyOtp() {
                     this.loading = true;
                     this.error = '';
+                    this.resendNotice = '';
                     try {
                         const res = await fetch('/otp/verify', {
                             method: 'POST',
@@ -235,10 +330,10 @@
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                                 'Accept': 'application/json',
                             },
-                            body: JSON.stringify({ email: this.email, otp: this.otp }),
+                            body: JSON.stringify({ email: this.otpEmail || this.email, otp: this.otp }),
                         });
                         const data = await res.json();
-                        if (data.success) {
+                        if (res.ok && data.success) {
                             this.successRedirect = data.redirect;
                             if (data.csrf_token) {
                                 document.querySelector('meta[name="csrf-token"]').content = data.csrf_token;
@@ -250,7 +345,14 @@
                                 this.loading = false;
                             }
                         } else {
-                            this.error = data.error || 'Incorrect code. Please try again.';
+                            if (typeof data.retry_after === 'number') {
+                                this.startResendTimer(data.retry_after);
+                            }
+                            const validation = data.errors && ((data.errors.otp && data.errors.otp[0]) || (data.errors.email && data.errors.email[0]));
+                            this.error = data.error || validation || data.message || 'Incorrect code. Please try again.';
+                            if (data.debug_error) {
+                                this.error += ' (' + data.debug_error + ')';
+                            }
                             this.otp = '';
                             this.loading = false;
                         }

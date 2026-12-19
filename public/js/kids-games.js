@@ -162,6 +162,7 @@ document.addEventListener('alpine:init', function () {
             segmentStart: null,
             clock: '0.0s',
             rankText: '',
+            boardRows: [],
 
             prepare: function () {
                 this.stopTimers();
@@ -177,6 +178,7 @@ document.addEventListener('alpine:init', function () {
                 this.elapsedMs = 0;
                 this.segmentStart = Date.now();
                 this.rankText = '';
+                this.boardRows = [];
                 this.deal();
             },
 
@@ -850,11 +852,8 @@ document.addEventListener('alpine:init', function () {
 
             submitScore: function () {
                 if (!this.player) return;
-                if (this.band === 'little') {
-                    this.rankText = 'You finished.';
-                    return;
-                }
                 var self = this;
+                self.boardRows = [];
                 fetch('/api/kids/score', {
                     method: 'POST',
                     headers: {
@@ -879,8 +878,22 @@ document.addEventListener('alpine:init', function () {
                     self.rankText = data.best
                         ? 'Best time. You are number ' + data.rank + ' on the leaderboard.'
                         : 'Your best time is number ' + data.rank + ' on the leaderboard.';
+                    if (data.best) self.loadBoard();
                 }).catch(function () {
                     self.rankText = 'The time is on this picture. The leaderboard could not be reached.';
+                });
+            },
+
+            loadBoard: function () {
+                var self = this;
+                fetch('/api/kids/leaderboard?game=' + encodeURIComponent(self.game.slug), {
+                    headers: { 'Accept': 'application/json' }
+                }).then(function (response) {
+                    return response.json();
+                }).then(function (data) {
+                    self.boardRows = data.rows || [];
+                }).catch(function () {
+                    self.boardRows = [];
                 });
             },
 

@@ -44,7 +44,7 @@
 @endsection
 
 @section('content')
-<div class="max-w-5xl mx-auto space-y-6 pb-12 animate-fadeIn">
+<div class="max-w-5xl mx-auto space-y-6 pb-28 md:pb-12 animate-fadeIn">
     <a href="{{ route('books.index') }}" class="text-xs font-black uppercase tracking-widest text-emerald-700">All books</a>
 
     @if(session('success'))
@@ -85,9 +85,9 @@
 
     @guest
         <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-3">
-            <h2 class="text-lg font-black text-slate-900">Log in to read</h2>
-            <p class="text-sm font-medium text-slate-500">The catalog is open. Sign in to join this circle, read the book, or download it.</p>
-            <a href="{{ route('login') }}" class="inline-flex px-5 py-3 rounded-xl bg-emerald-600 text-white font-black">Log in</a>
+            <h2 class="text-lg font-black text-slate-900">Create an account to read</h2>
+            <p class="text-sm font-medium text-slate-500">The catalog is open. Create a free account to join this circle, read the book, or download it.</p>
+            <a href="{{ route('login') }}" class="inline-flex px-5 py-3 rounded-xl bg-emerald-600 text-white font-black">Create account</a>
         </div>
     @else
     @if(!$membership)
@@ -199,7 +199,7 @@
                         </div>
                         <p class="text-sm font-bold text-slate-600">{{ $member['furthest_page'] }} / {{ $member['total_pages'] }} pages · {{ $member['percent'] }}%</p>
                         @if($member['completion_source'] !== 'already_read')
-                            <p class="text-sm font-medium text-slate-500">Today {{ $member['pages_today'] }}@if($member['pages_per_day']) of {{ $member['pages_per_day'] }}@endif · {{ $member['days_goal_met'] }} days on pace</p>
+                            <p class="text-sm font-medium text-slate-500">Today {{ $member['pages_today'] }}@if($member['pages_per_day']) of {{ $member['pages_per_day'] }}@endif · {{ $member['days_goal_met'] }} {{ \Illuminate\Support\Str::plural('day', $member['days_goal_met']) }} on pace</p>
                             <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
                                 <div class="h-full bg-emerald-500" style="width: {{ $member['percent'] }}%"></div>
                             </div>

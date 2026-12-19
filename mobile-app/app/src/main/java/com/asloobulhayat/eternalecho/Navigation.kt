@@ -30,6 +30,7 @@ import com.asloobulhayat.eternalecho.ui.kids.KidsPlayScreen
 import com.asloobulhayat.eternalecho.ui.kids.KidsShelfScreen
 import com.asloobulhayat.eternalecho.ui.books.BookPdfReaderScreen
 import com.asloobulhayat.eternalecho.ui.books.BooksScreen
+import com.asloobulhayat.eternalecho.ui.lectures.LecturesScreen
 import com.asloobulhayat.eternalecho.ui.search.WordSearchScreen
 
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +55,7 @@ fun MainNavigation(
   val backStack = rememberNavBackStack(initialKey)
   var mainTab by remember { mutableIntStateOf(0) }
   var tabRequestId by remember { mutableIntStateOf(0) }
+  var openHomeFeedback by remember { mutableStateOf(false) }
   var kidsLocked by remember { mutableStateOf(KidsLock.active(context)) }
   var askKidsPin by remember { mutableStateOf(false) }
 
@@ -96,6 +98,7 @@ fun MainNavigation(
           is DeepLinkDestination.Surah -> backStack.add(SurahNavKey(destination.surahNumber, destination.verseNumber))
           is DeepLinkDestination.Quiz -> backStack.add(ThemeQuizSelection)
           is DeepLinkDestination.Salah -> if (backStack.lastOrNull() != SalahRoute) backStack.add(SalahRoute)
+          is DeepLinkDestination.Reminders -> if (backStack.lastOrNull() != RemindersRoute) backStack.add(RemindersRoute)
           else -> Unit
         }
         onDeepLinkHandled()
@@ -108,7 +111,7 @@ fun MainNavigation(
         }
         is DeepLinkDestination.Duas -> {
           ensureMainUnderneath()
-          backStack.add(DuasRoute)
+          backStack.add(DuasRoute(destination.category))
         }
         is DeepLinkDestination.DuaDetail -> {
           ensureMainUnderneath()
@@ -128,9 +131,17 @@ fun MainNavigation(
           ensureMainUnderneath()
           if (backStack.lastOrNull() != SalahRoute) backStack.add(SalahRoute)
         }
+        is DeepLinkDestination.Reminders -> {
+          ensureMainUnderneath()
+          if (backStack.lastOrNull() != RemindersRoute) backStack.add(RemindersRoute)
+        }
         is DeepLinkDestination.Survey -> {
           ensureMainUnderneath()
           if (backStack.lastOrNull() != SurveyRoute) backStack.add(SurveyRoute)
+        }
+        is DeepLinkDestination.Competition -> {
+          ensureMainUnderneath()
+          backStack.add(CompetitionRoute(destination.slug))
         }
       }
       onDeepLinkHandled()
@@ -177,16 +188,19 @@ fun MainNavigation(
             onOpenFajr = { backStack.add(KidsFajrRoute(parent = true)) },
             initialTab = mainTab,
             tabRequestId = tabRequestId,
+            openHomeFeedback = openHomeFeedback,
+            onHomeFeedbackConsumed = { openHomeFeedback = false },
             onTabSelected = { mainTab = it },
             announcementsRequest = announcementsRequest,
             onRequestParentReturn = { askKidsPin = true },
             modifier = Modifier
           )
         }
-        entry<DuasRoute> {
+        entry<DuasRoute> { route ->
           DuasScreen(
             onBackClick = { backStack.removeLastOrNull() },
             onDuaClick = { dua -> backStack.add(DuaDetailRoute(dua.id, dua.slug)) },
+            initialCategory = route.category,
             modifier = Modifier.safeDrawingPadding().padding(4.dp)
           )
         }
@@ -202,13 +216,17 @@ fun MainNavigation(
             onSurahClick = { surah, verse ->
               backStack.add(SurahNavKey(surah, verse))
             },
+            onAuthClick = { backStack.add(AuthRoute) },
             modifier = Modifier.safeDrawingPadding().padding(4.dp)
           )
         }
-        entry<QuranResearchRoute> {
+        entry<QuranResearchRoute> { route ->
           com.asloobulhayat.eternalecho.ui.research.QuranResearchScreen(
             onBackClick = { backStack.removeLastOrNull() },
             onAuthClick = { backStack.add(AuthRoute) },
+            initialTab = route.tab,
+            openContribute = route.contribute,
+            initialCategory = route.category,
             modifier = Modifier.safeDrawingPadding().padding(4.dp)
           )
         }
@@ -216,6 +234,14 @@ fun MainNavigation(
           com.asloobulhayat.eternalecho.ui.salah.SalahScreen(
             onBackClick = { backStack.removeLastOrNull() },
             onAuthClick = { backStack.add(AuthRoute) },
+            onOpenReminders = { backStack.add(RemindersRoute) },
+            modifier = Modifier.safeDrawingPadding()
+          )
+        }
+        entry<RemindersRoute> {
+          com.asloobulhayat.eternalecho.ui.reminders.RemindersScreen(
+            onBackClick = { backStack.removeLastOrNull() },
+            onOpenSalah = { backStack.add(SalahRoute) },
             modifier = Modifier.safeDrawingPadding()
           )
         }
@@ -264,6 +290,7 @@ fun MainNavigation(
                 viewModel = quranViewModel,
                 onSurahClick = { surah -> backStack.add(SurahNavKey(surah.number)) },
                 onThemeQuizClick = { backStack.add(ThemeQuizSelection) },
+                onAuthClick = { backStack.add(AuthRoute) },
               )
             }
           }
@@ -281,6 +308,32 @@ fun MainNavigation(
             modifier = Modifier.safeDrawingPadding()
           )
         }
+        entry<CompetitionRoute> { route ->
+          com.asloobulhayat.eternalecho.ui.competitions.CompetitionScreen(
+            slug = route.slug.ifBlank { null },
+            onBack = { backStack.removeLastOrNull() },
+            onOpenTask = { key ->
+              when (key) {
+                "app_feedback" -> {
+                  openHomeFeedback = true
+                  showMainTab(0)
+                }
+                "quran_review_feedback", "quran_review_vote" -> backStack.add(QuranResearchRoute(tab = "pending"))
+                "quran_video" -> backStack.add(QuranResearchRoute(contribute = true, category = "video"))
+                "quran_connection" -> backStack.add(QuranResearchRoute(contribute = true, category = "other"))
+                "mosque_added" -> backStack.add(SalahRoute)
+                "affiliate_signup" -> {
+                  if (prefs.getInt("user_id", -1) <= 0) {
+                    backStack.add(AuthRoute)
+                  }
+                }
+                "daily_streak", "streak_milestone_7", "streak_milestone_14" -> showMainTab(0)
+                else -> Unit
+              }
+            },
+            modifier = Modifier.safeDrawingPadding()
+          )
+        }
         entry<SurveyRoute> {
           com.asloobulhayat.eternalecho.ui.survey.SurveyScreen(
             onBack = { backStack.removeLastOrNull() },
@@ -288,9 +341,10 @@ fun MainNavigation(
               // Each survey feature card names its screen in the app; anything else opens on the web.
               when (feature.app) {
                 "quiz" -> backStack.add(ThemeQuizSelection)
-                "duas" -> backStack.add(DuasRoute)
+                "duas" -> backStack.add(DuasRoute())
                 "salah" -> backStack.add(SalahRoute)
-                "research" -> backStack.add(QuranResearchRoute)
+                "reminders" -> backStack.add(RemindersRoute)
+                "research" -> backStack.add(QuranResearchRoute())
                 "quran" -> showMainTab(10)
                 "seerah" -> showMainTab(2)
                 "leaderboard" -> showMainTab(1)
@@ -307,6 +361,7 @@ fun MainNavigation(
             surahNumber = surahNumber,
             initialVerseNumber = verseNumber,
             onBackClick = { backStack.removeLastOrNull() },
+            onAuthClick = { backStack.add(AuthRoute) },
             modifier = Modifier.safeDrawingPadding().padding(4.dp)
           )
         }
@@ -355,9 +410,19 @@ fun MainNavigation(
           )
         }
         entry<BooksRoute> {
+          val token = prefs.getString("api_token", null)
+          val loggedIn = prefs.getInt("user_id", -1) > 0 && !token.isNullOrBlank()
           BooksScreen(
             onBack = { backStack.removeLastOrNull() },
             onRead = { bookId -> backStack.add(BookPdfReaderRoute(bookId)) },
+            onAuthClick = { backStack.add(AuthRoute) },
+            isLoggedIn = loggedIn,
+            modifier = Modifier.safeDrawingPadding()
+          )
+        }
+        entry<LecturesRoute> {
+          LecturesScreen(
+            onBack = { backStack.removeLastOrNull() },
             modifier = Modifier.safeDrawingPadding()
           )
         }
@@ -398,7 +463,8 @@ fun MainNavigation(
 private fun androidx.navigation3.runtime.NavKey?.allowedDuringKids(): Boolean {
   return this is KidsRoute || this is KidsPlayRoute || this is KidsLeaderboardRoute
     || this is KidsFajrRoute
-    || this is SalahRoute || this is ThemeQuizSelection || this is PlayThemeQuiz
+    || this is SalahRoute || this is RemindersRoute || this is ThemeQuizSelection || this is PlayThemeQuiz
     || this is SurahNavKey || this is QuranReadRoute || this is BooksRoute || this is BookPdfReaderRoute
+    || this is LecturesRoute
 }
 

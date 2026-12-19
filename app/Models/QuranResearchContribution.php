@@ -45,6 +45,10 @@ class QuranResearchContribution extends Model
         'published_at' => 'datetime',
     ];
 
+    protected $hidden = [
+        'submitter_email',
+    ];
+
     protected $appends = [
         'scope_label',
         'embed_url',

@@ -77,14 +77,23 @@ class AppFeedbackController extends Controller
         ]);
 
         $points = $user ? app(ContributionPoints::class)->forAppFeedback($user) : 0;
+        $competitionPoints = 0;
+        $competitionNote = '';
         if ($user) {
+            $scoring = app(\App\Services\CompetitionScoringService::class);
+            $competitionPoints = $scoring->forAppFeedback($user, $validated['message'] ?? null);
+            $competitionNote = $scoring->awardNote($competitionPoints);
+            if ($competitionPoints <= 0 && trim((string) ($validated['message'] ?? '')) === '' && $scoring->live()) {
+                $competitionNote = ' Add a message to earn competition points.';
+            }
             $user->refresh();
         }
 
         return response()->json([
             'status' => 'success',
-            'message' => 'JazakAllahu Khairan! Thank you for sharing your valuable feedback.',
-            'reward_note' => ContributionPoints::rewardNote($points),
+            'message' => 'JazakAllahu Khairan! Thank you for sharing your valuable feedback.'.$competitionNote,
+            'reward_note' => trim(ContributionPoints::rewardNote($points).$competitionNote),
+            'competition_points_awarded' => $competitionPoints,
             'data' => [
                 'id' => $feedback->id,
                 'rating' => $feedback->rating,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dua;
+use App\Support\GuestReadingGate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -197,6 +198,8 @@ class DuaController extends Controller
         $category = $request->input('category');
         $sourceType = $request->input('source_type');
 
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 50);
+
         $duas = Dua::query()
             ->approved()
             ->search($search)
@@ -204,7 +207,13 @@ class DuaController extends Controller
             ->sourceType($sourceType)
             ->orderBy('order')
             ->orderBy('id')
-            ->paginate($request->input('per_page', 20));
+            ->paginate($perPage);
+
+        $fullReading = GuestReadingGate::canReadFull(GuestReadingGate::userFromApiRequest($request));
+
+        $duas->setCollection(
+            $duas->getCollection()->map(fn (Dua $dua) => $dua->toApiArray($fullReading))->values()
+        );
 
         return response()->json([
             'status' => 'success',
@@ -215,7 +224,7 @@ class DuaController extends Controller
     /**
      * API: Single Dua details (approved only).
      */
-    public function apiShow(string $idOrSlug)
+    public function apiShow(Request $request, string $idOrSlug)
     {
         $query = is_numeric($idOrSlug) ? Dua::where('id', $idOrSlug) : Dua::where('slug', $idOrSlug);
         $dua = $query->approved()->first();
@@ -227,9 +236,11 @@ class DuaController extends Controller
             ], 404);
         }
 
+        $fullReading = GuestReadingGate::canReadFull(GuestReadingGate::userFromApiRequest($request));
+
         return response()->json([
             'status' => 'success',
-            'data' => $dua,
+            'data' => $dua->toApiArray($fullReading),
         ]);
     }
 

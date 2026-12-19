@@ -453,7 +453,7 @@
                             @if($tab === 'pending')
                                 Logged-in users can inspect pending submissions and verify them with feedback. 5 approvals publish an item; downvotes revert items to pending.
                             @else
-                                Watch peer-verified Quranic research videos or contribute a new video to the community.
+                                Watch official lectures linked to a Surah or ayah, plus peer-verified Quranic research videos.
                             @endif
                         </p>
                     </div>
@@ -464,6 +464,38 @@
                     </button>
                     @endunless
                 </div>
+
+                @if($tab === 'videos')
+                    <form method="GET" action="{{ route('welcome') }}" class="bg-white rounded-3xl border border-slate-100 p-4 shadow-sm flex flex-wrap items-end gap-3">
+                        <input type="hidden" name="tab" value="videos">
+                        <label class="space-y-1">
+                            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Surah</span>
+                            <input type="number" name="surah_number" min="1" max="114" value="{{ request('surah_number') }}" placeholder="All" class="w-28 p-2.5 rounded-xl border-2 border-slate-100 font-bold text-sm">
+                        </label>
+                        <label class="space-y-1">
+                            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Ayah</span>
+                            <input type="number" name="verse_number" min="1" max="286" value="{{ request('verse_number') }}" placeholder="All" class="w-28 p-2.5 rounded-xl border-2 border-slate-100 font-bold text-sm">
+                        </label>
+                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase tracking-widest">Filter</button>
+                        @if(request()->filled('surah_number') || request()->filled('verse_number'))
+                            <a href="{{ route('welcome', ['tab' => 'videos']) }}" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-black uppercase tracking-widest">Clear</a>
+                        @endif
+                    </form>
+
+                    @if(isset($linkedLectures) && $linkedLectures->count() > 0)
+                        <div class="space-y-4">
+                            <div>
+                                <h4 class="text-sm font-black uppercase tracking-widest text-indigo-700">Official lectures linked to the Quran</h4>
+                                <p class="text-xs text-slate-500 font-medium mt-1">These lectures come from official scholar channels and are tagged to a Surah or ayah.</p>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                @foreach($linkedLectures as $lecture)
+                                    @include('partials.linked-lecture-card', ['lecture' => $lecture, 'useVideoModal' => true])
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                @endif
 
                 @if(isset($contributionsPaginator) && $contributionsPaginator->count() > 0)
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -607,7 +639,7 @@
                     <div class="pt-6">
                         {{ $contributionsPaginator->links() }}
                     </div>
-                @else
+                @elseif(!($tab === 'videos' && isset($linkedLectures) && $linkedLectures->count() > 0))
                     <div class="text-center py-16 bg-white rounded-3xl border border-slate-100 space-y-4">
                         <div class="text-4xl">🎬</div>
                         <h4 class="font-black text-slate-800 text-base">
@@ -628,6 +660,12 @@
                 @endif
             </div>
         @else
+            @guest
+                @include('partials.create-account-gate', [
+                    'gateTitle' => 'Create an account to read the full verse data',
+                    'gateBody' => 'Word-by-word analysis, Tafsir, Hadith, Seerah, science, history, and scripture connections open after you create a free account.',
+                ])
+            @else
             {{-- Connection-filtered Verses List --}}
             <div class="max-w-4xl mx-auto space-y-10">
                 @if(isset($paginatedData) && $paginatedData->count() > 0)
@@ -837,6 +875,7 @@
                     </div>
                 @endif
             </div>
+            @endguest
         @endif
 
         {{-- Add Video / Research Contribution Modal (Inline in Current Tab) --}}

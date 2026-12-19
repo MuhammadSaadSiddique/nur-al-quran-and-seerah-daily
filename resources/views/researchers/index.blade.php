@@ -57,7 +57,6 @@
                                     <span class="text-[9px] font-black uppercase bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-100 shrink-0">You</span>
                                 @endif
                             </div>
-                            <p class="text-xs text-slate-400 truncate">{{ $researcher->email }}</p>
                             <div class="flex flex-wrap gap-1.5 mt-1">
                                 @if($researcher->is_admin)
                                     <span class="text-[9px] font-black uppercase bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-100">Admin</span>

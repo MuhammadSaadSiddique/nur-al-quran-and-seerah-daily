@@ -83,7 +83,7 @@ class AuthViewModel(private val repository: DataRepository) : ViewModel() {
         }
     }
 
-    fun verifyOtp(email: String, otp: String, onSuccess: (UserSessionOtpResponse) -> Unit) {
+    fun verifyOtp(email: String, otp: String, affiliateCode: String = "", onSuccess: (UserSessionOtpResponse) -> Unit) {
         val cleanEmail = email.trim()
         val cleanOtp = otp.trim()
         if (cleanEmail.isEmpty()) {
@@ -97,7 +97,7 @@ class AuthViewModel(private val repository: DataRepository) : ViewModel() {
         viewModelScope.launch {
             _uiState.value = AuthUiState.Loading
             try {
-                val response = repository.verifyOtp(cleanEmail, cleanOtp)
+                val response = repository.verifyOtp(cleanEmail, cleanOtp, affiliateCode.trim().ifBlank { null })
                 _uiState.value = AuthUiState.Success(response.session)
                 onSuccess(response)
             } catch (t: Throwable) {
@@ -174,9 +174,28 @@ fun AuthScreen(
     var phase by remember { mutableStateOf("email") } // "email", "otp", "set_password"
 
     var email by remember { mutableStateOf("") }
+    var otpEmail by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
+    var inviteCode by remember { mutableStateOf("") }
+    var resendCooldownSeconds by remember { mutableStateOf(0) }
+    var resendMessage by remember { mutableStateOf<String?>(null) }
     var sessionForSetPassword by remember { mutableStateOf<UserSession?>(null) }
+
+    LaunchedEffect(resendCooldownSeconds) {
+        if (resendCooldownSeconds > 0) {
+            kotlinx.coroutines.delay(1000L)
+            resendCooldownSeconds -= 1
+        }
+    }
+
+    LaunchedEffect(uiState) {
+        val errMsg = (uiState as? AuthUiState.Error)?.message ?: return@LaunchedEffect
+        val waitSeconds = Regex("(\\d+)\\s+seconds").find(errMsg)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        if (waitSeconds != null && waitSeconds > 0) {
+            resendCooldownSeconds = waitSeconds
+        }
+    }
 
     val context = LocalContext.current
     val prefs = remember { com.asloobulhayat.eternalecho.security.SecurePreferences.getInstance(context) }
@@ -212,7 +231,10 @@ fun AuthScreen(
             method == "otp" && phase == "email" -> {
                 val cleanEmail = email.trim()
                 if (cleanEmail.contains("@")) {
+                    otpEmail = cleanEmail
+                    resendMessage = null
                     viewModel.requestOtp(cleanEmail) {
+                        resendCooldownSeconds = 60
                         phase = "otp"
                     }
                 } else {
@@ -220,10 +242,10 @@ fun AuthScreen(
                 }
             }
             method == "otp" && phase == "otp" -> {
-                val cleanEmail = email.trim()
+                val cleanEmail = otpEmail.ifBlank { email.trim() }
                 val cleanOtp = otp.trim()
                 if (cleanOtp.isNotEmpty()) {
-                    viewModel.verifyOtp(cleanEmail, cleanOtp) { response ->
+                    viewModel.verifyOtp(cleanEmail, cleanOtp, inviteCode) { response ->
                         saveSessionToPrefs(response.session, response.hasPassword)
                         if (response.hasPassword) {
                             onBackClick()
@@ -363,17 +385,27 @@ fun AuthScreen(
                             modifier = Modifier.fillMaxWidth().testTag("email"),
                             shape = RoundedCornerShape(12.dp)
                         )
+                        OutlinedTextField(
+                            value = inviteCode,
+                            onValueChange = { inviteCode = it.trim().take(16) },
+                            label = { Text("Invite code (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("invite_code"),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                     }
                     method == "otp" && phase == "otp" -> {
                         Text(
-                            text = "A verification code has been sent to $email",
+                            text = "A verification code has been sent to ${otpEmail.ifBlank { email }}",
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.secondary
                         )
                         OutlinedTextField(
                             value = otp,
-                            onValueChange = { otp = it },
+                            onValueChange = { raw ->
+                                otp = raw.filter { it.isDigit() }.take(6)
+                            },
                             label = { Text("Verification Code") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
@@ -506,9 +538,38 @@ fun AuthScreen(
                         Text("Skip & Enter Dashboard")
                     }
                 } else if (method == "otp" && phase == "otp") {
+                    if (!resendMessage.isNullOrBlank()) {
+                        Text(
+                            text = resendMessage!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            val cleanEmail = otpEmail.ifBlank { email.trim() }
+                            resendMessage = null
+                            viewModel.requestOtp(cleanEmail) {
+                                otp = ""
+                                resendCooldownSeconds = 60
+                                resendMessage = "A new verification code has been sent."
+                            }
+                        },
+                        enabled = uiState !is AuthUiState.Loading && resendCooldownSeconds == 0
+                    ) {
+                        Text(
+                            if (resendCooldownSeconds > 0) {
+                                "Resend code in ${resendCooldownSeconds}s"
+                            } else {
+                                "Resend Verification Code"
+                            }
+                        )
+                    }
                     TextButton(
                         onClick = {
                             phase = "email"
+                            resendMessage = null
                             viewModel.clearState()
                         },
                         enabled = uiState !is AuthUiState.Loading

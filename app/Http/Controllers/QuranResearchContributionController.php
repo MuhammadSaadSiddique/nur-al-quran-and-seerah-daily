@@ -172,7 +172,7 @@ class QuranResearchContributionController extends Controller
 
         if ($tab === 'pending') {
             if (!Auth::check()) {
-                return redirect()->route('login')->with('info', 'Please log in to inspect and verify pending contributions.');
+                return redirect()->guest(route('login'))->with('info', 'Please log in to inspect and verify pending contributions.');
             }
             $query->pending();
         } else {
@@ -223,7 +223,8 @@ class QuranResearchContributionController extends Controller
 
         $surahs = DB::table('surahs')->orderBy('number')->get();
         $researchCategories = \App\Models\Category::getQuranResearchCategories();
-        return view('quran-research.create', compact('surahs', 'researchCategories'));
+        $preferredCategory = (string) request('category', 'video');
+        return view('quran-research.create', compact('surahs', 'researchCategories', 'preferredCategory'));
     }
 
     /**
@@ -290,11 +291,15 @@ class QuranResearchContributionController extends Controller
         ]));
 
         $points = 0;
+        $pointsNote = '';
         if (Auth::check()) {
             app(\App\Services\DailyEngagementService::class)
                 ->record(Auth::user(), \App\Models\UserDailyEngagement::ACTIVITY_CONTRIBUTE);
             $points = app(\App\Services\ContributionPoints::class)
                 ->forResearch(Auth::user(), $resolvedCategory, $contribution->id);
+            $competitionPoints = app(\App\Services\CompetitionScoringService::class)
+                ->forResearch(Auth::user(), $resolvedCategory, $contribution->id);
+            $pointsNote = app(\App\Services\CompetitionScoringService::class)->awardNote($competitionPoints);
         }
 
         $redirectTarget = $request->input('redirect_to');
@@ -308,7 +313,7 @@ class QuranResearchContributionController extends Controller
         }
 
         return redirect()->to($redirectTarget)
-            ->with('success', 'Alhamdulillah! Your contribution has been submitted for peer verification. 5 community approvals will publish it!' . \App\Services\ContributionPoints::note($points));
+            ->with('success', 'Alhamdulillah! Your contribution has been submitted for peer verification. 5 community approvals will publish it!' . \App\Services\ContributionPoints::note($points) . $pointsNote);
     }
 
     /**
@@ -353,13 +358,16 @@ class QuranResearchContributionController extends Controller
 
         $this->markVoterUsed($user);
         $contribution->recalculateStatus();
+        $competitionPoints = app(\App\Services\CompetitionScoringService::class)
+            ->forReview($user, (int) $contribution->id, $request->input('feedback'));
+        $competitionNote = app(\App\Services\CompetitionScoringService::class)->awardNote($competitionPoints);
 
         $actionWord = $request->vote === 'approve' ? 'approved' : 'downvoted';
         $statusMessage = $contribution->status === 'published'
             ? 'Item has reached 5 approvals and is now PUBLISHED!'
             : "Feedback recorded. (Current approvals: {$contribution->approvals_count}, Downvotes: {$contribution->downvotes_count})";
 
-        return back()->with('success', "You successfully {$actionWord} this contribution. {$statusMessage}");
+        return back()->with('success', "You successfully {$actionWord} this contribution. {$statusMessage}{$competitionNote}");
     }
 
     /**
@@ -511,6 +519,8 @@ class QuranResearchContributionController extends Controller
             ->record($user, \App\Models\UserDailyEngagement::ACTIVITY_CONTRIBUTE);
         $points = app(\App\Services\ContributionPoints::class)
             ->forResearch($user, $resolvedCategory, $contribution->id);
+        app(\App\Services\CompetitionScoringService::class)
+            ->forResearch($user, $resolvedCategory, $contribution->id);
 
         return response()->json([
             'status' => 'success',
@@ -583,6 +593,8 @@ class QuranResearchContributionController extends Controller
 
         $this->markVoterUsed($user);
         $contribution->recalculateStatus();
+        app(\App\Services\CompetitionScoringService::class)
+            ->forReview($user, (int) $contribution->id, $request->input('feedback'));
 
         return response()->json([
             'status' => 'success',

@@ -46,7 +46,7 @@ Route::post('/donate/notify', [DonationController::class, 'storeNotification'])-
 Route::get('/duas', [DuaController::class, 'index'])->name('duas.index');
 Route::get('/duas/create', [DuaController::class, 'create'])->name('duas.create');
 Route::post('/duas', [DuaController::class, 'store'])->name('duas.store')->middleware('auth');
-Route::get('/duas/{dua:slug}', [DuaController::class, 'show'])->name('duas.show');
+Route::get('/duas/{dua:slug}', [DuaController::class, 'show'])->middleware('reading.intent')->name('duas.show');
 Route::get('/daily-dua', [DuaController::class, 'daily'])->name('daily.dua');
 Route::get('/prayer', [\App\Http\Controllers\PrayerController::class, 'index'])->name('prayer');
 
@@ -117,9 +117,11 @@ Route::post('/delete-account/confirm', [AccountDeletionController::class, 'confi
 
 // Theme Showcase (Public for SEO)
 Route::get('/themes', [\App\Http\Controllers\ThemeShowcaseController::class, 'index'])->name('themes.index');
-Route::get('/themes/{theme:slug}', [\App\Http\Controllers\ThemeShowcaseController::class, 'show'])->name('themes.show');
+Route::get('/themes/{theme:slug}', [\App\Http\Controllers\ThemeShowcaseController::class, 'show'])->middleware('reading.intent')->name('themes.show');
 
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->name('leaderboard');
+Route::get('/competitions', [\App\Http\Controllers\CompetitionController::class, 'index'])->name('competitions.index');
+Route::get('/competitions/{slug}', [\App\Http\Controllers\CompetitionController::class, 'show'])->name('competitions.show')->where('slug', '[a-z0-9\-]+');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 Route::get('/llms.txt', function () {
     $lines = [
@@ -161,19 +163,23 @@ Route::prefix('lens')->name('lens.')->group(function () {
         return redirect()->route('welcome', $request->query());
     })->name('index');
     Route::get('/{chapter}', [QuranicLensController::class, 'surah'])->name('surah');
-    Route::get('/{chapter}/{verse}', [QuranicLensController::class, 'verse'])->name('verse');
+    Route::get('/{chapter}/{verse}', [QuranicLensController::class, 'verse'])->middleware('reading.intent')->name('verse');
 });
 
 // Insights (Publicly accessible; tracks progress when authenticated)
-Route::get('/seerah', [InsightController::class, 'seerah'])->name('seerah');
-Route::get('/quran-history', [InsightController::class, 'quranHistory'])->name('quran.history');
+Route::get('/seerah', [InsightController::class, 'seerah'])->middleware('reading.intent')->name('seerah');
+Route::get('/quran-history', [InsightController::class, 'quranHistory'])->middleware('reading.intent')->name('quran.history');
 // Route::get('/daily-dua', [InsightController::class, 'dailyDua'])->name('daily.dua');
 Route::post('/insight/answer', [InsightController::class, 'submitInsightAnswer'])->name('insight.answer')->middleware(['auth', 'throttle:60,1']);
 
 Route::post('/circles/child-login', [\App\Http\Controllers\CircleController::class, 'childLogin'])->name('circles.child-login')->middleware('throttle:10,1');
 
 Route::get('/books', [\App\Http\Controllers\BookController::class, 'index'])->name('books.index');
-Route::get('/books/{book}', [\App\Http\Controllers\BookController::class, 'show'])->name('books.show');
+Route::get('/books/{book}', [\App\Http\Controllers\BookController::class, 'show'])->middleware('reading.intent')->name('books.show');
+
+Route::get('/lectures', [\App\Http\Controllers\LectureController::class, 'index'])->name('lectures.index');
+Route::get('/lectures/speakers/{speaker}', [\App\Http\Controllers\LectureController::class, 'speaker'])->name('lectures.speaker');
+Route::get('/lectures/{slug}', [\App\Http\Controllers\LectureController::class, 'show'])->name('lectures.show');
 
 // Authenticated routes
 Route::middleware('auth')->group(function () {
@@ -265,8 +271,18 @@ Route::middleware('auth')->group(function () {
         Route::post('/book-reports/{report}/dismiss', [\App\Http\Controllers\Admin\BookAdminController::class, 'dismissReport'])->name('books.reports.dismiss');
         Route::post('/book-notes/{note}/hide', [\App\Http\Controllers\Admin\BookAdminController::class, 'hideNote'])->name('books.notes.hide');
 
+        Route::get('/lectures', [\App\Http\Controllers\Admin\LectureAdminController::class, 'index'])->name('lectures.index');
+        Route::get('/lectures/create', [\App\Http\Controllers\Admin\LectureAdminController::class, 'create'])->name('lectures.create');
+        Route::post('/lectures', [\App\Http\Controllers\Admin\LectureAdminController::class, 'store'])->name('lectures.store');
+        Route::get('/lectures/{lecture}/edit', [\App\Http\Controllers\Admin\LectureAdminController::class, 'edit'])->name('lectures.edit');
+        Route::put('/lectures/{lecture}', [\App\Http\Controllers\Admin\LectureAdminController::class, 'update'])->name('lectures.update');
+
         Route::get('/circle-limits', [\App\Http\Controllers\Admin\CircleLimitController::class, 'edit'])->name('circle-limits.edit');
         Route::put('/circle-limits', [\App\Http\Controllers\Admin\CircleLimitController::class, 'update'])->name('circle-limits.update');
+
+        Route::get('/competitions', [\App\Http\Controllers\Admin\CompetitionAdminController::class, 'index'])->name('competitions.index');
+        Route::get('/competitions/{competition}', [\App\Http\Controllers\Admin\CompetitionAdminController::class, 'edit'])->name('competitions.edit');
+        Route::put('/competitions/{competition}', [\App\Http\Controllers\Admin\CompetitionAdminController::class, 'update'])->name('competitions.update');
 
         Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
         Route::patch('/users/{user}/toggle-admin', [AdminUserController::class, 'toggleAdmin'])->name('users.toggle-admin');

@@ -96,6 +96,6 @@ class BookAdminController extends Controller
             'total_pages' => 'required|integer|min:1|max:20000',
             'source_url' => 'required|string|max:2000',
             'is_active' => 'nullable|boolean',
-        ]) + ['is_active' => $request->boolean('is_active')];
+        ] + app(\App\Services\BookCopyrightGuard::class)->rules()) + ['is_active' => $request->boolean('is_active')];
     }
 }

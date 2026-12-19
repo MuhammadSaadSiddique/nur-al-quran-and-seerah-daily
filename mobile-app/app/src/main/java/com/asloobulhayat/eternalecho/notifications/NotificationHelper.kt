@@ -35,6 +35,7 @@ object NotificationHelper {
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
@@ -43,6 +44,14 @@ object NotificationHelper {
         } else {
             true
         }
+    }
+
+    fun needsRuntimePermission(context: Context): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
     }
 
     fun showSystemNotification(

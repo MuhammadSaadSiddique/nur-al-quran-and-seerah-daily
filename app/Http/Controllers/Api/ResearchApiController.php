@@ -8,7 +8,9 @@ use App\Models\QuranicLensAnalysis;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use App\Support\GuestReadingGate;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ResearchApiController extends Controller
 {
@@ -29,15 +31,7 @@ class ResearchApiController extends Controller
         $email = strtolower(trim($request->email));
         $user = User::where('email', $email)->first();
 
-        if (!$user) {
-            return response()->json(['error' => 'Invalid email or password.'], 401);
-        }
-
-        if (empty($user->password)) {
-            return response()->json(['error' => 'You registered via OTP and do not have a password set. Please log in via OTP first and set a password in your Profile.'], 400);
-        }
-
-        if (!Hash::check($request->password, $user->password)) {
+        if (!$user || empty($user->password) || !Hash::check($request->password, $user->password)) {
             return response()->json(['error' => 'Invalid email or password.'], 401);
         }
 
@@ -108,6 +102,23 @@ class ResearchApiController extends Controller
 
         $perPage = min((int) $request->input('per_page', 15), 100);
         $analyses = $query->paginate($perPage);
+        $fullReading = GuestReadingGate::canReadFull($user);
+
+        $analyses->setCollection(
+            $analyses->getCollection()->map(function (QuranicLensAnalysis $analysis) use ($fullReading) {
+                if ($fullReading) {
+                    $analysis->setAttribute('requires_login', false);
+
+                    return $analysis;
+                }
+
+                $analysis->content = Str::limit(strip_tags((string) $analysis->content), 220);
+                $analysis->reference_link = null;
+                $analysis->setAttribute('requires_login', true);
+
+                return $analysis;
+            })->values()
+        );
 
         return response()->json($analyses);
     }

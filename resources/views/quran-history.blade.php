@@ -43,6 +43,7 @@
                     <span>Historical Insight</span>
                 </div>
                 <div class="flex items-center gap-3">
+                    @auth
                     <button @click="markAsRead()" :disabled="readStatusLoading"
                         class="px-3.5 py-1.5 rounded-full text-xs font-black transition-all shadow-sm flex items-center gap-1.5"
                         :class="isRead ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'">
@@ -51,6 +52,7 @@
                         </svg>
                         <span x-text="isRead ? '✓ Read' : 'Mark as Read'"></span>
                     </button>
+                    @endauth
                     <span class="px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider {{ $difficulty === 'Easy' ? 'bg-emerald-500' : ($difficulty === 'Medium' ? 'bg-amber-500' : 'bg-rose-500') }}">
                         {{ $difficulty }}
                     </span>
@@ -62,14 +64,22 @@
             </div>
             <div class="flex items-center justify-between pt-2 border-t border-slate-50">
                 <p class="text-xs text-slate-400 font-medium">Compilation & Preservation of the Quran</p>
+                @auth
                 <button @click="markAsRead()" :disabled="readStatusLoading"
                     class="text-xs font-black transition-colors flex items-center gap-1"
                     :class="isRead ? 'text-emerald-600' : 'text-amber-600 hover:text-amber-800'">
                     <span x-text="isRead ? '✓ Marked as read' : '📖 Mark reflection as read'"></span>
                 </button>
+                @endauth
             </div>
         </div>
 
+        @guest
+            @include('partials.create-account-gate', [
+                'gateTitle' => 'Create an account to read the full history',
+                'gateBody' => 'The complete Quran history reflection, knowledge check, and earlier pages open after you create a free account.',
+            ])
+        @else
         {{-- Quiz Question --}}
         <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 border border-slate-100">
             <div class="mb-6">
@@ -146,6 +156,7 @@
             class="block w-full bg-slate-900 text-white py-5 rounded-2xl font-black text-lg shadow-lg hover:bg-slate-800 transition-all text-center">
             Return to Home
         </a>
+        @endguest
     </div>
 @endsection
 

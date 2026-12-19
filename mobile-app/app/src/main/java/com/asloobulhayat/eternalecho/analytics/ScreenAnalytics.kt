@@ -38,6 +38,8 @@ object ScreenAnalytics {
             is DuaDetailRoute -> log(context, "Dua Detail", "DuaDetailScreen")
             is QuranResearchRoute -> log(context, "Quran Research", "QuranResearchScreen")
             is SalahRoute -> log(context, "Salah Times", "SalahScreen")
+            is com.asloobulhayat.eternalecho.RemindersRoute -> log(context, "Reminders", "RemindersScreen")
+            is com.asloobulhayat.eternalecho.CompetitionRoute -> log(context, "Competition", "CompetitionScreen")
             is KidsRoute -> log(context, "Kids Games", "KidsShelfScreen")
             is KidsLeaderboardRoute -> log(context, "Kids Leaderboard", "KidsLeaderboardScreen")
             is KidsPlayRoute -> log(context, "Kids Game", "KidsPlayScreen", mapOf("game" to route.slug))
@@ -59,6 +61,7 @@ object ScreenAnalytics {
             )
             is AuthRoute -> log(context, "Auth", "AuthScreen")
             is BooksRoute -> log(context, "Books", "BooksScreen")
+            is com.asloobulhayat.eternalecho.LecturesRoute -> log(context, "Lectures", "LecturesScreen")
             is BookPdfReaderRoute -> log(context, "Book Reader", "BookPdfReaderScreen")
             is InsightQuizRoute -> log(
                 context,

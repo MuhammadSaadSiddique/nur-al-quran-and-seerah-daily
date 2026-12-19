@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,6 +96,8 @@ fun BooksHomeCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
 fun BooksScreen(
     onBack: () -> Unit,
     onRead: (Int) -> Unit,
+    onAuthClick: () -> Unit = {},
+    isLoggedIn: Boolean = false,
     modifier: Modifier = Modifier,
     showRootBack: Boolean = true,
 ) {
@@ -134,7 +137,10 @@ fun BooksScreen(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) { loadCatalog() }
+    androidx.compose.runtime.LaunchedEffect(isLoggedIn) {
+        val openId = circle?.id
+        if (openId != null) openBook(openId) else loadCatalog()
+    }
 
     Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
         Row(
@@ -176,7 +182,7 @@ fun BooksScreen(
 
             if (!showRootBack && circle==null) {
                 FilledTonalButton( // Cleaner visual hierarchy than a heavy primary Button in a top bar
-                    onClick = { showAdd = true },
+                    onClick = { if (isLoggedIn) showAdd = true else onAuthClick() },
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
@@ -186,7 +192,7 @@ fun BooksScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Add book")
+                    Text(if (isLoggedIn) "Add book" else "Sign in")
                 }
             }
         }
@@ -201,8 +207,11 @@ fun BooksScreen(
         } else if (circle != null) {
             BookCircleHome(
                 circle = circle!!,
+                isLoggedIn = isLoggedIn,
+                onAuthClick = onAuthClick,
                 onChanged = { openBook(circle!!.id) },
-                onRead = { onRead(circle!!.id) }
+                onRead = { onRead(circle!!.id) },
+                modifier = Modifier.weight(1f).fillMaxWidth()
             )
         } else {
             val needle = query.trim()
@@ -226,11 +235,13 @@ fun BooksScreen(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                 )
             }
-            CatalogList(
-                books = visibleBooks,
-                searching = needle.isNotEmpty(),
-                onOpen = { openBook(it) }
-            )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                CatalogList(
+                    books = visibleBooks,
+                    searching = needle.isNotEmpty(),
+                    onOpen = { openBook(it) }
+                )
+            }
         }
 
         if (showAdd) {
@@ -259,7 +270,8 @@ private fun CatalogList(books: List<CatalogBook>, searching: Boolean, onOpen: (I
     } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             items(books, key = { it.id }) { book ->
                 Card(modifier = Modifier.fillMaxWidth().clickable { onOpen(book.id) }) {
@@ -297,6 +309,9 @@ private fun AddBookDialog(onDismiss: () -> Unit, onAdded: (Int) -> Unit) {
     var title by remember { mutableStateOf("") }
     val authors = remember { mutableStateListOf("") }
     var pages by remember { mutableStateOf("") }
+    var publishedYear by remember { mutableStateOf("") }
+    var rightsBasis by remember { mutableStateOf("public_domain") }
+    var rightsNote by remember { mutableStateOf("") }
     var sourceUrl by remember { mutableStateOf("") }
     var coverUri by remember { mutableStateOf<Uri?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -313,7 +328,7 @@ private fun AddBookDialog(onDismiss: () -> Unit, onAdded: (Int) -> Unit) {
                 modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("The file stays on its website. Add a cover and every author.", style = MaterialTheme.typography.bodySmall)
+                Text("Only public domain or openly licensed books can be added. The file stays on its website.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
                 authors.forEachIndexed { index, name ->
                     OutlinedTextField(
@@ -329,6 +344,27 @@ private fun AddBookDialog(onDismiss: () -> Unit, onAdded: (Int) -> Unit) {
                     onValueChange = { pages = it.filter(Char::isDigit).take(5) },
                     label = { Text("Pages") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = publishedYear,
+                    onValueChange = { publishedYear = it.filter(Char::isDigit).take(4) },
+                    label = { Text("Year first published") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { rightsBasis = "public_domain" }) {
+                        Text(if (rightsBasis == "public_domain") "Public domain ✓" else "Public domain")
+                    }
+                    TextButton(onClick = { rightsBasis = "open_license" }) {
+                        Text(if (rightsBasis == "open_license") "Open license ✓" else "Open license")
+                    }
+                }
+                OutlinedTextField(
+                    value = rightsNote,
+                    onValueChange = { rightsNote = it.take(240) },
+                    label = { Text("License name, if openly licensed") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it }, label = { Text("https link") }, modifier = Modifier.fillMaxWidth())
@@ -356,6 +392,9 @@ private fun AddBookDialog(onDismiss: () -> Unit, onAdded: (Int) -> Unit) {
                                 authors = authors.map { it.trim() }.filter { it.isNotEmpty() },
                                 pages = pages.toIntOrNull() ?: 0,
                                 sourceUrl = sourceUrl.trim(),
+                                publishedYear = publishedYear.toIntOrNull() ?: 0,
+                                rightsBasis = rightsBasis,
+                                rightsNote = rightsNote.trim(),
                                 cover = cover,
                                 coverName = coverUri?.lastPathSegment ?: "cover.jpg"
                             )
@@ -395,13 +434,22 @@ private fun BookCover(url: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BookCircleHome(circle: BookCircle, onChanged: () -> Unit, onRead: () -> Unit) {
+private fun BookCircleHome(
+    circle: BookCircle,
+    isLoggedIn: Boolean,
+    onAuthClick: () -> Unit,
+    onChanged: () -> Unit,
+    onRead: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var saved by remember(circle.id) { mutableStateOf(BookStore.isReady(context, circle.id)) }
     var downloading by remember(circle.id) { mutableStateOf(false) }
     var downloadProgress by remember(circle.id) { mutableStateOf(0f) }
-    var pages by remember(circle.id) { mutableStateOf("10") }
+    var pages by remember(circle.id, circle.membership?.pagesPerDay) {
+        mutableStateOf((circle.membership?.pagesPerDay ?: 10).toString())
+    }
     var rating by remember(circle.id) { mutableStateOf("5") }
     var review by remember(circle.id) { mutableStateOf("") }
     var reportUrl by remember(circle.id) { mutableStateOf("") }
@@ -410,7 +458,7 @@ private fun BookCircleHome(circle: BookCircle, onChanged: () -> Unit, onRead: ()
     val scroll = rememberScrollState()
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(scroll),
+        modifier = modifier.fillMaxSize().imePadding().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("${circle.finished}/${circle.joined} finished", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -418,7 +466,10 @@ private fun BookCircleHome(circle: BookCircle, onChanged: () -> Unit, onRead: ()
         if (circle.description.isNotBlank()) Text(circle.description)
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
-        if (membership == null) {
+        if (!isLoggedIn) {
+            Text("Sign in to join this circle, read the book, or download it.")
+            Button(onClick = onAuthClick, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
+        } else if (membership == null) {
             OutlinedTextField(
                 value = pages,
                 onValueChange = { pages = it.filter(Char::isDigit).take(3) },
@@ -464,9 +515,7 @@ private fun BookCircleHome(circle: BookCircle, onChanged: () -> Unit, onRead: ()
                 Text("Saved on this phone. Reading uses that copy.")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (circle.openOutside || saved) {
-                    Button(onClick = onRead) { Text("Read") }
-                }
+                Button(onClick = onRead) { Text("Read") }
                 if (!circle.openOutside) {
                     OutlinedButton(
                         enabled = !downloading,
@@ -500,11 +549,51 @@ private fun BookCircleHome(circle: BookCircle, onChanged: () -> Unit, onRead: ()
                     ) { Text(if (saved) "Download again" else if (downloading) "Downloading…" else "Download") }
                 }
             }
+            if (membership.status != "completed" && membership.completionSource != "already_read") {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            message = null
+                            try {
+                                ApiClient.leaveBook(circle.id)
+                                onChanged()
+                            } catch (e: Exception) {
+                                message = e.message
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Leave this book") }
+            }
             if (downloading) {
                 LinearProgressIndicator(
                     progress = { downloadProgress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+            if (membership.status == "reading" && membership.completionSource != "already_read") {
+                OutlinedTextField(
+                    value = pages,
+                    onValueChange = { pages = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Pages a day") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            message = null
+                            try {
+                                ApiClient.updateBookGoal(circle.id, pages.toIntOrNull() ?: 0)
+                                message = "Your daily pages were updated."
+                                onChanged()
+                            } catch (e: Exception) {
+                                message = e.message
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Update goal") }
             }
             if (membership.status == "awaiting_review") {
                 OutlinedTextField(value = rating, onValueChange = { rating = it.filter(Char::isDigit).take(1) }, label = { Text("Rating") }, modifier = Modifier.fillMaxWidth())
@@ -530,23 +619,28 @@ private fun BookCircleHome(circle: BookCircle, onChanged: () -> Unit, onRead: ()
             MemberRow(member)
         }
 
-        OutlinedTextField(
-            value = reportUrl,
-            onValueChange = { reportUrl = it },
-            label = { Text("Replacement link, optional") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        TextButton(onClick = {
-            scope.launch {
-                try {
-                    ApiClient.reportBookUrl(circle.id, reportUrl.trim())
-                    message = "Thanks. An admin will check this link."
-                } catch (e: Exception) {
-                    message = e.message
-                }
-            }
-        }) { Text("Book is not opening") }
-        Spacer(Modifier.height(24.dp))
+        if (isLoggedIn) {
+            OutlinedTextField(
+                value = reportUrl,
+                onValueChange = { reportUrl = it },
+                label = { Text("Replacement link, optional") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        try {
+                            ApiClient.reportBookUrl(circle.id, reportUrl.trim())
+                            message = "Thanks. An admin will check this link."
+                        } catch (e: Exception) {
+                            message = e.message
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Book is not opening") }
+        }
+        Spacer(Modifier.height(96.dp))
     }
 }
 
@@ -560,7 +654,8 @@ private fun MemberRow(member: BookMemberRow) {
         Text("${member.furthestPage} / ${member.totalPages} pages · ${member.percent}%")
         if (member.completionSource != "already_read") {
             val goal = member.pagesPerDay?.let { " of $it" } ?: ""
-            Text("Today ${member.pagesToday}$goal · ${member.daysGoalMet} days on pace", style = MaterialTheme.typography.bodySmall)
+            val paceDays = if (member.daysGoalMet == 1) "day" else "days"
+            Text("Today ${member.pagesToday}$goal · ${member.daysGoalMet} $paceDays on pace", style = MaterialTheme.typography.bodySmall)
             LinearProgressIndicator(progress = { member.percent / 100f }, modifier = Modifier.fillMaxWidth())
         }
     }

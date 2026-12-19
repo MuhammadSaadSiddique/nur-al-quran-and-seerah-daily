@@ -125,12 +125,9 @@
             </div>
 
             @if(!$streak['is_active_today'])
-                <form action="{{ route('streak.check-in') }}" method="POST">
-                    @csrf
-                    <button type="submit" class="w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black py-4 rounded-xl text-sm shadow-lg hover:shadow-xl hover:opacity-95 transition-all">
-                        🔥 Check-in Today's Streak
-                    </button>
-                </form>
+                <a href="{{ route('home') }}" class="block w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black py-4 rounded-xl text-sm shadow-lg hover:shadow-xl hover:opacity-95 transition-all text-center">
+                    Complete a devotion task to keep your streak
+                </a>
             @else
                 <div class="bg-emerald-50 text-emerald-800 border border-emerald-200 p-4 rounded-xl text-center text-xs font-bold">
                     Alhamdulillah! Your streak is active today. Return tomorrow to continue your learning journey.

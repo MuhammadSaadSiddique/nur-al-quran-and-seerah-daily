@@ -86,7 +86,8 @@ class KidsLeaderboardTest extends TestCase
         $this->actingAs($this->child())->get(route('kids.play', 'balloon-pop'))
             ->assertOk()
             ->assertSee('Save picture')
-            ->assertSee('Share');
+            ->assertSee('Share')
+            ->assertSee('Fastest times');
     }
 
     private function child(): User

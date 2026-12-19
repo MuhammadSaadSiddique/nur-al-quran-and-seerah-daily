@@ -231,16 +231,13 @@
                             <div class="text-center py-2 space-y-1">
                                 <p class="text-3xl font-black text-slate-900">{{ $streakStatus['current_streak'] }} <span class="text-lg text-amber-500">Days</span></p>
                                 <p class="text-xs text-slate-500 font-medium">
-                                    {{ $streakStatus['is_active_today'] ? 'Streak active today! Keep the consistency alive tomorrow.' : 'Check in today to keep your spiritual consistency!' }}
+                                    {{ $streakStatus['is_active_today'] ? 'Streak active today! Keep the consistency alive tomorrow.' : 'Complete a devotion task today to keep your streak.' }}
                                 </p>
                             </div>
                             @if(!$streakStatus['is_active_today'])
-                                <form action="{{ route('streak.check-in') }}" method="POST" class="mt-4">
-                                    @csrf
-                                    <button type="submit" class="w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black py-2.5 rounded-xl text-xs shadow-md hover:opacity-95 transition-all">
-                                        ⚡ Claim Today's Streak
-                                    </button>
-                                </form>
+                                <a href="{{ route('home') }}" class="mt-4 block w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black py-2.5 rounded-xl text-xs shadow-md hover:opacity-95 transition-all text-center">
+                                    Open today's devotion
+                                </a>
                             @else
                                 <div class="mt-3 text-center py-2 bg-emerald-50 rounded-xl border border-emerald-100">
                                     <span class="text-xs font-bold text-emerald-700">✅ Completed Today</span>
@@ -274,7 +271,7 @@
                 @else
                     <a href="{{ route('login') }}"
                         class="bg-white text-emerald-800 px-4 sm:px-6 py-2 rounded-xl text-sm font-black hover:bg-emerald-50 transition-all shadow-lg">
-                        Login
+                        Create account
                     </a>
                 @endauth
             </div>
@@ -312,6 +309,7 @@
             <div
                 class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-[10px] uppercase font-black tracking-widest text-slate-500">
                 <a href="{{ route('books.index') }}" class="hover:text-emerald-500 transition-colors">Books</a>
+                <a href="{{ route('lectures.index') }}" class="hover:text-emerald-500 transition-colors">Lectures</a>
                 <a href="{{ route('kids.index') }}" class="hover:text-emerald-500 transition-colors">Islamic games for kids</a>
                 <a href="{{ route('kids.fajr.wall') }}" class="hover:text-emerald-500 transition-colors">Kids of Fajr</a>
                 <a href="{{ route('quran.history') }}" class="hover:text-emerald-500 transition-colors">History</a>

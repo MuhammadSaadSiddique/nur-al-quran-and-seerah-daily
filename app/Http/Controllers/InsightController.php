@@ -102,7 +102,7 @@ class InsightController extends Controller
                 ->paginate(1, ['*'], 'page', $startPage);
         }
 
-        if ($request->has('generate') || $insights->isEmpty()) {
+        if (($request->has('generate') && Auth::check()) || $insights->isEmpty()) {
             $newInsight = $gemini->generateSeerahInsight($difficulty);
 
             if (!$newInsight) {
@@ -156,6 +156,8 @@ class InsightController extends Controller
             ]
         ];
 
+        $insight = $this->previewInsightForGuest($insight);
+
         return view('seerah', [
             'insight' => $insight,
             'insights' => $insights,
@@ -197,7 +199,7 @@ class InsightController extends Controller
                 ->paginate(1, ['*'], 'page', $startPageQH);
         }
 
-        if ($request->has('generate') || $insights->isEmpty()) {
+        if (($request->has('generate') && Auth::check()) || $insights->isEmpty()) {
             $newInsight = $gemini->generateQuranHistoryInsight($difficulty);
 
             if (!$newInsight) {
@@ -251,6 +253,8 @@ class InsightController extends Controller
             ]
         ];
 
+        $insight = $this->previewInsightForGuest($insight);
+
         $user = Auth::user();
         $isRead = ($user && $insightItem) ? $user->isInsightRead('QURAN_HISTORY', $insightItem->question_id ?? null) : false;
 
@@ -261,6 +265,33 @@ class InsightController extends Controller
             'user' => $user,
             'isRead' => $isRead,
         ]);
+    }
+
+    /**
+     * Guests see a short excerpt. The full article and quiz need an account.
+     *
+     * @param  array<string, mixed>  $insight
+     * @return array<string, mixed>
+     */
+    protected function previewInsightForGuest(array $insight): array
+    {
+        if (Auth::check()) {
+            return $insight;
+        }
+
+        $insight['content'] = \Illuminate\Support\Str::limit(strip_tags((string) ($insight['content'] ?? '')), 220);
+        $insight['question'] = [
+            'id' => null,
+            'text' => '',
+            'options' => [],
+            'correctAnswerIndex' => -1,
+            'explanation' => null,
+            'theme' => null,
+            'reference' => null,
+            'difficulty' => $insight['question']['difficulty'] ?? null,
+        ];
+
+        return $insight;
     }
 
     public function submitInsightAnswer(Request $request)

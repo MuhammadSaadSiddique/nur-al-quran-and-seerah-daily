@@ -92,7 +92,7 @@
     },
 
     copyDua() {
-        const textToCopy = `{{ addslashes($dua->title) }}\n\n{{ addslashes($dua->arabic_text) }}\n\n{{ addslashes($dua->transliteration) }}\n\nMeaning:\n{{ addslashes($dua->translation_en) }}\n\nReference: {{ addslashes($dua->quran_reference ?: $dua->hadith_reference) }}\nSource: The Eternal Echo (Quranic Lens)`;
+        const textToCopy = `{{ addslashes($dua->title) }}\n\n{{ addslashes($dua->arabic_text) }}\n\n{{ addslashes($dua->transliteration) }}\n\nMeaning:\n{{ addslashes($dua->translation_en) }}\n\n@auth Reference: {{ addslashes($dua->quran_reference ?: $dua->hadith_reference) }}\n@endauth Source: The Eternal Echo (Quranic Lens)`;
         navigator.clipboard.writeText(textToCopy).then(() => {
             this.copied = true;
             setTimeout(() => { this.copied = false; }, 2500);
@@ -241,6 +241,12 @@
             </div>
         </div>
 
+        @guest
+        @include('partials.create-account-gate', [
+            'gateTitle' => 'Create an account to read the full dua',
+            'gateBody' => 'Word-by-word meaning, virtues, commentary, and authentic citations open after you create a free account.',
+        ])
+        @else
         {{-- Interactive Word-by-Word Matrix --}}
         @if(!empty($dua->word_by_word))
         <div class="space-y-4 pt-4 border-t border-slate-100">
@@ -386,6 +392,7 @@
                 @endif
             </div>
         </div>
+        @endguest
 
     </div>
 

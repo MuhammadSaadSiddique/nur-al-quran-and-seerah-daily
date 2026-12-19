@@ -23,6 +23,7 @@ class DuaFeatureTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Authentic Duas');
         $response->assertSee('Meaning');
+        $response->assertDontSee('Deep Meaning & Spiritual Nuances');
     }
 
     public function test_duas_category_filtering(): void
@@ -46,7 +47,7 @@ class DuaFeatureTest extends TestCase
         $response = $this->get(route('duas.index', ['source_type' => 'hadith']));
 
         $response->assertStatus(200);
-        $response->assertSee('Sahih');
+        $response->assertSee('Sayyid al-Istighfar');
     }
 
     public function test_duas_search_by_meaning_and_keywords(): void
@@ -68,12 +69,21 @@ class DuaFeatureTest extends TestCase
         $dua = Dua::where('slug', 'sayyid-al-istighfar')->first();
         $this->assertNotNull($dua);
 
-        $response = $this->get(route('duas.show', $dua->slug));
+        $guest = $this->get(route('duas.show', $dua->slug));
+
+        $guest->assertStatus(200);
+        $guest->assertSee($dua->title);
+        $guest->assertSee($dua->arabic_text);
+        $guest->assertSee($dua->translation_en);
+        $guest->assertSee('Create an account to read the full dua');
+        $guest->assertDontSee('Interactive Word-by-Word Lexical Breakdown');
+        $guest->assertDontSee('Sunnah Tasbih Counter');
+        $guest->assertDontSee('Authentic Citations & Cross-References');
+
+        $member = \App\Models\User::factory()->create();
+        $response = $this->actingAs($member)->get(route('duas.show', $dua->slug));
 
         $response->assertStatus(200);
-        $response->assertSee($dua->title);
-        $response->assertSee($dua->arabic_text);
-        $response->assertSee($dua->translation_en);
         $response->assertSee('Interactive Word-by-Word Lexical Breakdown');
         $response->assertSee('Sunnah Tasbih Counter');
         $response->assertSee('Sahih al-Bukhari');
@@ -103,11 +113,34 @@ class DuaFeatureTest extends TestCase
                         'category',
                         'arabic_text',
                         'translation_en',
-                        'word_by_word',
                         'source_type',
+                        'requires_login',
                     ]
                 ]
             ]
+        ]);
+        $response->assertJsonPath('data.data.0.requires_login', true);
+        $response->assertJsonMissingPath('data.data.0.word_by_word');
+        $response->assertJsonMissingPath('data.data.0.meaning_explanation');
+    }
+
+    public function test_signed_in_api_duas_include_full_reading_fields(): void
+    {
+        $reader = \App\Models\User::factory()->create();
+
+        $response = $this->actingAs($reader, 'sanctum')->getJson('/api/duas');
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('data.data.0.requires_login', false);
+        $response->assertJsonStructure([
+            'data' => [
+                'data' => [
+                    '*' => [
+                        'word_by_word',
+                        'meaning_explanation',
+                    ],
+                ],
+            ],
         ]);
     }
 
@@ -120,8 +153,52 @@ class DuaFeatureTest extends TestCase
             'status' => 'success',
             'data' => [
                 'slug' => 'sayyid-al-istighfar',
+                'requires_login' => true,
             ]
         ]);
+        $response->assertJsonMissingPath('data.submitter_email');
+        $response->assertJsonMissingPath('data.admin_notes');
+        $response->assertJsonMissingPath('data.submitted_by_user_id');
+        $response->assertJsonMissingPath('data.reviewed_by');
+        $response->assertJsonMissingPath('data.word_by_word');
+        $response->assertJsonMissingPath('data.meaning_explanation');
+        $response->assertJsonMissingPath('data.hadith_reference');
+
+        $reader = \App\Models\User::factory()->create();
+        $full = $this->actingAs($reader, 'sanctum')->getJson('/api/duas/sayyid-al-istighfar');
+        $full->assertOk()
+            ->assertJsonPath('data.requires_login', false)
+            ->assertJsonPath('data.hadith_reference', 'Sahih al-Bukhari 6306 (Book 80, Hadith 3)');
+    }
+
+    public function test_public_dua_api_hides_submitter_contact_and_admin_notes(): void
+    {
+        Dua::create([
+            'title' => 'Public Dua With Private Fields',
+            'slug' => 'public-dua-with-private-fields',
+            'category' => 'Protection',
+            'arabic_text' => 'بِسْمِ اللَّهِ',
+            'translation_en' => 'In the name of Allah',
+            'source_type' => 'quran',
+            'status' => 'approved',
+            'submitter_name' => 'Aisha',
+            'submitter_email' => 'private-submitter@example.com',
+            'admin_notes' => 'Internal moderation note',
+        ]);
+
+        $list = $this->getJson('/api/duas?search=Public Dua With Private Fields');
+        $list->assertOk();
+        $list->assertDontSee('private-submitter@example.com');
+        $list->assertDontSee('Internal moderation note');
+        $list->assertJsonMissingPath('data.data.0.submitter_email');
+        $list->assertJsonMissingPath('data.data.0.admin_notes');
+
+        $show = $this->getJson('/api/duas/public-dua-with-private-fields');
+        $show->assertOk();
+        $show->assertDontSee('private-submitter@example.com');
+        $show->assertDontSee('Internal moderation note');
+        $show->assertJsonMissingPath('data.submitter_email');
+        $show->assertJsonMissingPath('data.admin_notes');
     }
 
     public function test_user_can_submit_dua_which_defaults_to_pending(): void

@@ -54,6 +54,8 @@ fun ProfileDrawerContent(
     onSupportProjectClick: () -> Unit = {},
     onStreakUpdated: (StreakData) -> Unit = {},
     onOpenBooks: () -> Unit = {},
+    onOpenLectures: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -290,6 +292,42 @@ fun ProfileDrawerContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                val inviteUrl = userStats?.affiliateUrl.orEmpty()
+                if (inviteUrl.isNotBlank()) {
+                    val context = LocalContext.current
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Invite friends", fontWeight = FontWeight.Bold)
+                            Text(inviteUrl, style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("invite", inviteUrl))
+                                    Toast.makeText(context, "Invite link copied", Toast.LENGTH_SHORT).show()
+                                }) {
+                                    Text("Copy invite link")
+                                }
+                                TextButton(onClick = {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, inviteUrl)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(send, "Share invite"))
+                                }) {
+                                    Text("Share invite")
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
                 // Daily Spiritual Streak Card
                 val streak = userStats?.streak ?: StreakData()
                 Card(
@@ -504,6 +542,7 @@ fun ProfileDrawerContent(
                     }
                 }
                 TextButton(onClick = onOpenBooks) { Text("Open books") }
+                TextButton(onClick = onOpenLectures) { Text("Open lectures") }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Score Breakdown & Accuracy Card
@@ -658,6 +697,54 @@ fun ProfileDrawerContent(
                     }
                     Text(
                         text = "Change",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onClose()
+                        onOpenReminders()
+                    }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column {
+                            Text("Reminders", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "Prayer, azkar, Surah, and goals",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Open",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )

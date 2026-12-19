@@ -576,8 +576,10 @@ class QuranicLensConnectionTest extends TestCase
             ]);
         }
 
+        $reader = User::factory()->create();
+
         // Access the verse details page
-        $response = $this->get('/lens/2/255');
+        $response = $this->actingAs($reader)->get('/lens/2/255');
         $response->assertStatus(200);
 
         // It should contain science facts page 1 facts
@@ -587,7 +589,7 @@ class QuranicLensConnectionTest extends TestCase
         $response->assertDontSee('Science Fact 6');
 
         // Access page 2 of science facts
-        $response2 = $this->get('/lens/2/255?lens=science&science_page=2');
+        $response2 = $this->actingAs($reader)->get('/lens/2/255?lens=science&science_page=2');
         $response2->assertStatus(200);
         $response2->assertSee('Science Fact 6');
         $response2->assertDontSee('Science Fact 1');
@@ -635,7 +637,8 @@ class QuranicLensConnectionTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $response = $this->get('/lens/2/255?lens=science');
+        $reader = User::factory()->create();
+        $response = $this->actingAs($reader)->get('/lens/2/255?lens=science');
         $response->assertStatus(200);
         $response->assertSee('https://example.com/astronomy-nature-paper');
         $response->assertSee('Reference Link');

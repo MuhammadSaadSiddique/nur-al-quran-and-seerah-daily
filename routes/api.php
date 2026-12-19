@@ -11,14 +11,16 @@ Route::middleware([ApiSecureToken::class, 'throttle:60,1'])->group(function () {
 
 // Public token issuance
 Route::post('/token', [ResearchApiController::class, 'token'])->middleware('throttle:10,1');
-Route::get('/research', [ResearchApiController::class, 'index']);
 
 // Public read endpoints
-Route::get('/duas', [\App\Http\Controllers\DuaController::class, 'apiIndex']);
-Route::get('/duas/{id}', [\App\Http\Controllers\DuaController::class, 'apiShow']);
-Route::get('/notifications', [\App\Http\Controllers\Api\NotificationApiController::class, 'index']);
-Route::get('/research-contributions', [\App\Http\Controllers\QuranResearchContributionController::class, 'apiIndex']);
-Route::get('/categories', [\App\Http\Controllers\CategoryController::class, 'apiIndex']);
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/research', [ResearchApiController::class, 'index']);
+    Route::get('/duas', [\App\Http\Controllers\DuaController::class, 'apiIndex']);
+    Route::get('/duas/{id}', [\App\Http\Controllers\DuaController::class, 'apiShow']);
+    Route::get('/notifications', [\App\Http\Controllers\Api\NotificationApiController::class, 'index']);
+    Route::get('/research-contributions', [\App\Http\Controllers\QuranResearchContributionController::class, 'apiIndex']);
+    Route::get('/categories', [\App\Http\Controllers\CategoryController::class, 'apiIndex']);
+});
 
 // Public write endpoints with throttle (no account mutation)
 Route::post('/device-token', [\App\Http\Controllers\Api\NotificationApiController::class, 'registerToken'])
@@ -59,6 +61,11 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::prefix('v2')->middleware('throttle:60,1')->group(function () {
     Route::post('/circles/child-login', [\App\Http\Controllers\Api\V2\CircleController::class, 'childLogin'])->middleware('throttle:10,1');
 
+    Route::get('/books', [\App\Http\Controllers\Api\V2\BookController::class, 'index']);
+    Route::get('/books/{book}', [\App\Http\Controllers\Api\V2\BookController::class, 'show'])->whereNumber('book');
+    Route::get('/lectures', [\App\Http\Controllers\Api\V2\LectureController::class, 'index']);
+    Route::get('/lectures/{lecture}', [\App\Http\Controllers\Api\V2\LectureController::class, 'show'])->whereNumber('lecture');
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/circles', [\App\Http\Controllers\Api\V2\CircleController::class, 'index']);
         Route::post('/circles', [\App\Http\Controllers\Api\V2\CircleController::class, 'store']);
@@ -72,10 +79,8 @@ Route::prefix('v2')->middleware('throttle:60,1')->group(function () {
         Route::post('/circles/exit-kids', [\App\Http\Controllers\Api\V2\CircleController::class, 'exitKids']);
         Route::post('/circles/children/{child}/pin', [\App\Http\Controllers\Api\V2\CircleController::class, 'resetPin']);
 
-        Route::get('/books', [\App\Http\Controllers\Api\V2\BookController::class, 'index']);
         Route::post('/books', [\App\Http\Controllers\Api\V2\BookController::class, 'store'])->middleware('throttle:10,1');
         Route::get('/books/completed', [\App\Http\Controllers\Api\V2\BookController::class, 'completed']);
-        Route::get('/books/{book}', [\App\Http\Controllers\Api\V2\BookController::class, 'show']);
         Route::post('/books/{book}/join', [\App\Http\Controllers\Api\V2\BookController::class, 'join']);
         Route::post('/books/{book}/goal', [\App\Http\Controllers\Api\V2\BookController::class, 'goal']);
         Route::post('/books/{book}/already-read', [\App\Http\Controllers\Api\V2\BookController::class, 'alreadyRead']);

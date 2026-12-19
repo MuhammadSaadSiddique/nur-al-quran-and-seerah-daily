@@ -18,6 +18,7 @@ class DeepLinkHelperTest {
         assertEquals("https://theeternalecho.asloobulhayat.com/quran-history", DeepLinkHelper.getHistoryUrl())
         assertEquals("https://theeternalecho.asloobulhayat.com/quiz-learning", DeepLinkHelper.getQuizUrl())
         assertEquals("https://theeternalecho.asloobulhayat.com/leaderboard", DeepLinkHelper.getLeaderboardUrl())
+        assertEquals("https://theeternalecho.asloobulhayat.com/competitions", DeepLinkHelper.getCompetitionsUrl())
         assertEquals("eternalecho://lens/2/255", DeepLinkHelper.getAppSchemeUrl("lens/2/255"))
     }
 
@@ -39,10 +40,13 @@ class DeepLinkHelperTest {
     @Test
     fun testWebDuasDeepLinks() {
         val dest1 = DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/duas")
-        assertEquals(DeepLinkDestination.Duas, dest1)
+        assertEquals(DeepLinkDestination.Duas(), dest1)
 
         val dest2 = DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/daily-dua")
-        assertEquals(DeepLinkDestination.Duas, dest2)
+        assertEquals(DeepLinkDestination.Duas(), dest2)
+
+        val morning = DeepLinkHelper.parse("eternalecho://duas/morning")
+        assertEquals(DeepLinkDestination.Duas("Morning & Evening"), morning)
     }
 
     @Test
@@ -106,6 +110,13 @@ class DeepLinkHelperTest {
     }
 
     @Test
+    fun testCompetitionDeepLinks() {
+        assertEquals(DeepLinkDestination.Competition(""), DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/competitions"))
+        assertEquals(DeepLinkDestination.Competition("new-year-2027"), DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/competitions/new-year-2027"))
+        assertEquals(DeepLinkDestination.Competition(""), DeepLinkHelper.parse("eternalecho://competitions"))
+    }
+
+    @Test
     fun testWebHomeDeepLinks() {
         val dest1 = DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com")
         assertEquals(DeepLinkDestination.Home, dest1)
@@ -124,8 +135,12 @@ class DeepLinkHelperTest {
             DeepLinkHelper.parse("eternalecho://lens/2/255")
         )
         assertEquals(
-            DeepLinkDestination.Duas,
+            DeepLinkDestination.Duas(),
             DeepLinkHelper.parse("eternalecho://duas")
+        )
+        assertEquals(
+            DeepLinkDestination.Reminders,
+            DeepLinkHelper.parse("eternalecho://reminders")
         )
         assertEquals(
             DeepLinkDestination.Seerah,

@@ -20,6 +20,9 @@ class Book extends Model
         'description',
         'cover_path',
         'total_pages',
+        'published_year',
+        'rights_basis',
+        'rights_note',
         'source_url',
         'source_kind',
         'is_active',
@@ -31,6 +34,7 @@ class Book extends Model
         return [
             'authors' => 'array',
             'total_pages' => 'integer',
+            'published_year' => 'integer',
             'is_active' => 'boolean',
         ];
     }

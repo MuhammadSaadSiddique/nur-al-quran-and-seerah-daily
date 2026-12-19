@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dua;
+use App\Models\Lecture;
+use App\Models\LectureSpeaker;
 use App\Models\Scholar;
 use App\Models\Theme;
 use App\Support\KidsGames;
@@ -143,6 +145,33 @@ class SitemapController extends Controller
                         'priority' => '0.6',
                     ];
                 });
+        }
+
+        if (Route::has('lectures.index')) {
+            $urls[] = [
+                'loc' => route('lectures.index'),
+                'lastmod' => now()->startOfDay()->toAtomString(),
+                'changefreq' => 'daily',
+                'priority' => '0.8',
+            ];
+
+            LectureSpeaker::query()->orderBy('id')->each(function (LectureSpeaker $speaker) use (&$urls) {
+                $urls[] = [
+                    'loc' => route('lectures.speaker', $speaker),
+                    'lastmod' => ($speaker->updated_at ?? now())->toAtomString(),
+                    'changefreq' => 'weekly',
+                    'priority' => '0.6',
+                ];
+            });
+
+            Lecture::query()->published()->orderBy('id')->each(function (Lecture $lecture) use (&$urls) {
+                $urls[] = [
+                    'loc' => route('lectures.show', $lecture->slug),
+                    'lastmod' => ($lecture->updated_at ?? now())->toAtomString(),
+                    'changefreq' => 'weekly',
+                    'priority' => '0.6',
+                ];
+            });
         }
 
         // Researchers Directory

@@ -120,6 +120,15 @@ class QuranicLensController extends Controller
         } elseif ($tab === 'videos' || $tab === 'pending') {
             // Handled via $contributionsPaginator below
         } elseif (in_array($tab, ['science', 'seerat', 'hadith', 'history', 'bible', 'torah'])) {
+            if (! Auth::check()) {
+                $paginatedData = new \Illuminate\Pagination\LengthAwarePaginator(
+                    collect(),
+                    0,
+                    15,
+                    1,
+                    ['path' => $request->url(), 'query' => $request->query()]
+                );
+            } else {
             try {
                 $query = \Illuminate\Support\Facades\DB::table('verses')
                     ->join('surahs', 'verses.surah_id', '=', 'surahs.id');
@@ -233,6 +242,7 @@ class QuranicLensController extends Controller
                     ['path' => $request->url(), 'query' => $request->query()]
                 );
             }
+            }
         }
 
         // Load Community Contributions & Videos for current tab or when tab === 'videos' / 'pending'
@@ -240,11 +250,30 @@ class QuranicLensController extends Controller
         $userReviews = [];
         $pendingContributionsCount = 0;
         $publishedVideosCount = 0;
+        $linkedLectures = collect();
         $researchCategories = \App\Models\Category::getQuranResearchCategories();
 
         try {
             $pendingContributionsCount = auth()->check() ? \App\Models\QuranResearchContribution::pending()->count() : 0;
             $publishedVideosCount = \App\Models\QuranResearchContribution::published()->where('category', 'video')->count();
+            $publishedVideosCount += \App\Models\Lecture::query()->published()->whereNotNull('surah_number')->count();
+
+            if ($tab === 'videos') {
+                $surahFilter = $request->filled('surah_number') && is_numeric($request->surah_number)
+                    ? (int) $request->surah_number
+                    : null;
+                $verseFilter = $surahFilter && $request->filled('verse_number') && is_numeric($request->verse_number)
+                    ? (int) $request->verse_number
+                    : null;
+                $linkedLectures = \App\Models\Lecture::query()
+                    ->published()
+                    ->with('speaker')
+                    ->linkedTo($surahFilter, $verseFilter)
+                    ->orderBy('surah_number')
+                    ->orderBy('sort_order')
+                    ->orderBy('title')
+                    ->get();
+            }
 
             if ($tab === 'pending' && !auth()->check()) {
                 return redirect()->route('login')->with('info', 'Please log in to view and verify pending items.');
@@ -301,6 +330,7 @@ class QuranicLensController extends Controller
             'userReviews',
             'pendingContributionsCount',
             'publishedVideosCount',
+            'linkedLectures',
             'researchCategories'
         ));
     }
@@ -568,6 +598,44 @@ class QuranicLensController extends Controller
             'words' => $words
         ];
 
+        $juz = $localVerse->juz;
+
+        $linkedLectures = collect();
+        try {
+            $linkedLectures = \App\Models\Lecture::query()
+                ->published()
+                ->with('speaker')
+                ->linkedTo($chapter, $verse)
+                ->orderBy('sort_order')
+                ->orderBy('title')
+                ->get();
+        } catch (\Illuminate\Database\QueryException $e) {
+        }
+
+        // Guests can read the verse and translation. Full analysis stays behind an account.
+        if (! Auth::check()) {
+            return view('quranic-lens.verse', [
+                'surahInfo' => $surahInfo,
+                'verseDetail' => $verseDetail,
+                'analyses' => collect(),
+                'wordTags' => collect(),
+                'verseTags' => collect(),
+                'chapter' => $chapter,
+                'verse' => $verse,
+                'juz' => $juz,
+                'localTafsir' => collect(),
+                'localSeerat' => collect(),
+                'localHadith' => collect(),
+                'localHistory' => collect(),
+                'localScience' => collect(),
+                'localBible' => collect(),
+                'localTorah' => collect(),
+                'themes' => collect(),
+                'scienceCategories' => [],
+                'linkedLectures' => $linkedLectures,
+            ]);
+        }
+
         // Load Approved Analyses, Word Tags, and Verse Tags
         $analyses = QuranicLensAnalysis::where('chapter_number', $chapter)
             ->where('verse_number', $verse)
@@ -589,7 +657,6 @@ class QuranicLensController extends Controller
             ->get();
 
         // Query pre-populated local database tables for this verse (Para, Tafsir, Seerah, Hadith, History, Science, Scripture)
-        $juz = $localVerse->juz;
         $localTafsir = collect();
         $localSeerat = collect();
         $localHadith = collect();
@@ -688,7 +755,8 @@ class QuranicLensController extends Controller
             'localBible',
             'localTorah',
             'themes',
-            'scienceCategories'
+            'scienceCategories',
+            'linkedLectures'
         ));
     }
 

@@ -21,6 +21,12 @@ class DonationFeatureTest extends TestCase
         $response->assertDontSee('IBAN');
         $response->assertDontSee('PK66MEZN0008010113847096');
         $response->assertDontSee('Meezan Bank');
+        $response->assertSee('Whop (Card / Online)');
+        $response->assertDontSee('value="paypal"', false);
+        $response->assertDontSee('value="easypaisa"', false);
+        $response->assertDontSee('value="jazzcash"', false);
+        $response->assertDontSee('value="crypto"', false);
+        $response->assertDontSee('value="other"', false);
     }
 
     public function test_form_submission_redirects_to_whop_checkout()
@@ -32,7 +38,7 @@ class DonationFeatureTest extends TestCase
             'payment_method' => 'whop',
         ]);
 
-        $response->assertRedirect('https://whop.com/asloob-ul-hayat/eternal-echo-sadaqah-jariyah-support/');
+        $response->assertRedirect('https://asloob-ul-hayat.whop.site/');
         $this->assertDatabaseHas('donation_records', [
             'donor_name' => 'Abdullah',
             'payment_method' => 'whop',

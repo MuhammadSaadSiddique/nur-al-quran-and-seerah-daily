@@ -48,6 +48,7 @@ import com.asloobulhayat.eternalecho.data.GlobalConnectionItem
 import com.asloobulhayat.eternalecho.data.QuranSearchHit
 import com.asloobulhayat.eternalecho.data.Surah
 import com.asloobulhayat.eternalecho.data.TextHighlight
+import com.asloobulhayat.eternalecho.security.SecurePreferences
 import com.asloobulhayat.eternalecho.theme.ArabicVerseFont
 import com.asloobulhayat.eternalecho.util.ShareHelper
 import kotlinx.coroutines.CancellationException
@@ -117,6 +118,8 @@ fun WordSearchScreen(
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
+    val prefs = remember { SecurePreferences.getInstance(context) }
+    val isLoggedIn = prefs.getInt("user_id", -1) > 0 && !prefs.getString("api_token", null).isNullOrBlank()
 
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var activeQuery by rememberSaveable { mutableStateOf(initialQuery.trim()) }
@@ -173,7 +176,11 @@ fun WordSearchScreen(
         coroutineScope {
             val verses = async { attempt { repository.searchQuran(q, 1, VERSE_PAGE_SIZE) } }
             val connections = async {
-                attempt { repository.getAllConnections(category = "all", search = q, page = 1, limit = 30).data }
+                if (!isLoggedIn) {
+                    Result.success(emptyList())
+                } else {
+                    attempt { repository.getAllConnections(category = "all", search = q, page = 1, limit = 30).data }
+                }
             }
             val duas = async { attempt { repository.getDuas(search = q) } }
 

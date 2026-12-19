@@ -14,9 +14,12 @@ class OtpMail extends Mailable
 
     public string $otp;
 
-    public function __construct(string $otp)
+    public int $minutes;
+
+    public function __construct(string $otp, int $minutes = 15)
     {
         $this->otp = $otp;
+        $this->minutes = $minutes;
     }
 
     public function envelope(): Envelope

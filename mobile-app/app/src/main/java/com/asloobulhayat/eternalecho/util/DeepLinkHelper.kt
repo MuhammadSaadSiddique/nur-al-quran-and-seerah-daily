@@ -7,7 +7,7 @@ import android.net.Uri
  */
 sealed interface DeepLinkDestination {
     data class Surah(val surahNumber: Int, val verseNumber: Int? = null) : DeepLinkDestination
-    data object Duas : DeepLinkDestination
+    data class Duas(val category: String = "") : DeepLinkDestination
     data class DuaDetail(val idOrSlug: String) : DeepLinkDestination
     data object Seerah : DeepLinkDestination
     data object History : DeepLinkDestination
@@ -15,7 +15,9 @@ sealed interface DeepLinkDestination {
     data object Leaderboard : DeepLinkDestination
     data object Home : DeepLinkDestination
     data object Salah : DeepLinkDestination
+    data object Reminders : DeepLinkDestination
     data object Survey : DeepLinkDestination
+    data class Competition(val slug: String = "") : DeepLinkDestination
 }
 
 /**
@@ -49,6 +51,8 @@ object DeepLinkHelper {
     fun getQuizUrl(): String = "$BASE_WEB_URL/quiz-learning"
 
     fun getLeaderboardUrl(): String = "$BASE_WEB_URL/leaderboard"
+
+    fun getCompetitionsUrl(): String = "$BASE_WEB_URL/competitions"
 
     fun getAppSchemeUrl(path: String): String {
         val cleanPath = path.trim().trimStart('/')
@@ -145,10 +149,11 @@ object DeepLinkHelper {
             }
             "duas", "dua", "daily-dua" -> {
                 val sub = segments.getOrNull(1)
-                if (!sub.isNullOrBlank()) {
-                    DeepLinkDestination.DuaDetail(sub)
-                } else {
-                    DeepLinkDestination.Duas
+                when {
+                    sub.isNullOrBlank() -> DeepLinkDestination.Duas()
+                    sub.equals("morning", true) || sub.equals("evening", true) || sub.equals("night", true) ->
+                        DeepLinkDestination.Duas("Morning & Evening")
+                    else -> DeepLinkDestination.DuaDetail(sub)
                 }
             }
             "seerah", "seerah-daily" -> DeepLinkDestination.Seerah
@@ -157,7 +162,9 @@ object DeepLinkHelper {
             "leaderboard" -> DeepLinkDestination.Leaderboard
             "home", "app" -> DeepLinkDestination.Home
             "salah", "prayer", "prayer-times" -> DeepLinkDestination.Salah
+            "reminders", "reminder", "alerts" -> DeepLinkDestination.Reminders
             "survey" -> DeepLinkDestination.Survey
+            "competitions", "competition" -> DeepLinkDestination.Competition(segments.getOrNull(1).orEmpty())
             else -> null
         }
     }

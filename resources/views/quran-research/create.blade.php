@@ -37,7 +37,7 @@
             @endif
 
             {{-- Category Selection --}}
-            <div class="space-y-3" x-data="{ selectedCategory: '{{ old('category', 'video') }}' }">
+            <div class="space-y-3" x-data="{ selectedCategory: '{{ old('category', $preferredCategory ?? 'video') }}' }">
                 <div class="flex items-center justify-between">
                     <label class="block text-xs font-black uppercase tracking-wider text-slate-700">Category *</label>
                     @if(auth()->check() && auth()->user()->is_admin)
@@ -55,7 +55,7 @@
                     @foreach($catsList as $catObj)
                         <label class="p-3 border-2 border-slate-200 rounded-2xl cursor-pointer hover:border-indigo-400 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/50 transition-all flex flex-col justify-between">
                             <div class="flex items-center gap-2">
-                                <input type="radio" name="category" value="{{ $catObj->slug }}" x-model="selectedCategory" {{ old('category', 'video') === $catObj->slug ? 'checked' : '' }} class="text-indigo-600 focus:ring-indigo-500">
+                                <input type="radio" name="category" value="{{ $catObj->slug }}" x-model="selectedCategory" {{ old('category', $preferredCategory ?? 'video') === $catObj->slug ? 'checked' : '' }} class="text-indigo-600 focus:ring-indigo-500">
                                 <span class="font-bold text-xs text-slate-900">{{ $catObj->emoji ?: '🔬' }} {{ $catObj->name }}</span>
                             </div>
                             <span class="text-[10px] text-slate-500 mt-1 line-clamp-1">{{ $catObj->description ?: 'Quranic research topic' }}</span>

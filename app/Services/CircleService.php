@@ -7,6 +7,7 @@ use App\Models\Circle;
 use App\Models\CircleLimit;
 use App\Models\CircleMember;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,6 +28,7 @@ class CircleService
 
     public function create(User $owner, string $name, string $kind): Circle
     {
+        CircleSchema::ensure();
         $this->assertAdult($owner);
 
         if (!in_array($kind, Circle::KINDS, true)) {
@@ -39,6 +41,23 @@ class CircleService
             throw new CircleException('You can create up to '.$maxOwned.' circles.');
         }
 
+        try {
+            return $this->insertCircle($owner, $name, $kind);
+        } catch (QueryException $e) {
+            report($e);
+            CircleSchema::ensure();
+
+            try {
+                return $this->insertCircle($owner, $name, $kind);
+            } catch (QueryException $retry) {
+                report($retry);
+                throw new CircleException('The circle could not be saved. Please try again.');
+            }
+        }
+    }
+
+    private function insertCircle(User $owner, string $name, string $kind): Circle
+    {
         return DB::transaction(function () use ($owner, $name, $kind) {
             $circle = Circle::query()->create([
                 'owner_user_id' => $owner->id,
@@ -59,6 +78,7 @@ class CircleService
 
     public function join(User $user, string $code): Circle
     {
+        CircleSchema::ensure();
         $this->assertAdult($user);
 
         $circle = $this->findByCode($code);
@@ -86,17 +106,34 @@ class CircleService
             $role = CircleMember::ROLE_MEMBER;
         }
 
-        CircleMember::query()->create([
-            'circle_id' => $circle->id,
-            'user_id' => $user->id,
-            'role' => $role,
-        ]);
+        try {
+            CircleMember::query()->create([
+                'circle_id' => $circle->id,
+                'user_id' => $user->id,
+                'role' => $role,
+            ]);
+        } catch (QueryException $e) {
+            report($e);
+            CircleSchema::ensure();
+
+            try {
+                CircleMember::query()->create([
+                    'circle_id' => $circle->id,
+                    'user_id' => $user->id,
+                    'role' => $role,
+                ]);
+            } catch (QueryException $retry) {
+                report($retry);
+                throw new CircleException('The circle could not be joined. Please try again.');
+            }
+        }
 
         return $circle;
     }
 
     public function addChild(User $guardian, Circle $circle, string $displayName, string $pin, ?int $age = null): User
     {
+        CircleSchema::ensure();
         $this->assertCanManageChildren($guardian, $circle);
         $this->assertPin($pin);
         if ($age !== null) {
@@ -120,6 +157,23 @@ class CircleService
             throw new CircleException('A family circle can have up to '.$childCap.' children.');
         }
 
+        try {
+            return $this->insertChild($guardian, $circle, $displayName, $pin, $age);
+        } catch (QueryException $e) {
+            report($e);
+            CircleSchema::ensure();
+
+            try {
+                return $this->insertChild($guardian, $circle, $displayName, $pin, $age);
+            } catch (QueryException $retry) {
+                report($retry);
+                throw new CircleException('The child profile could not be saved. Please try again.');
+            }
+        }
+    }
+
+    private function insertChild(User $guardian, Circle $circle, string $displayName, string $pin, ?int $age): User
+    {
         return DB::transaction(function () use ($guardian, $circle, $displayName, $pin, $age) {
             $child = User::create([
                 'name' => $displayName,
@@ -419,14 +473,18 @@ class CircleService
             if (!Schema::hasTable('circle_limits')) {
                 return $fallback;
             }
+
+            $limits = CircleLimit::query()->first();
+            if (!$limits) {
+                return $fallback;
+            }
+
+            $value = (int) ($limits->{$column} ?? 0);
+
+            return $value > 0 ? $value : $fallback;
         } catch (\Throwable) {
             return $fallback;
         }
-
-        $limits = CircleLimit::query()->first();
-        $value = (int) ($limits->{$column} ?? 0);
-
-        return $value > 0 ? $value : $fallback;
     }
 
     private function uniqueCode(): string

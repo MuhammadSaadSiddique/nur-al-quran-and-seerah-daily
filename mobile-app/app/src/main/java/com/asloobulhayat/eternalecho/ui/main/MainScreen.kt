@@ -842,16 +842,13 @@ fun MainScreen(
         drawerContent = {
             ProfileDrawerContent(
                 isLoggedIn = isLoggedIn,
-                userId = userId,
                 userName = userName,
                 userEmail = userEmail,
                 hasPassword = userHasPassword,
-                onHasPasswordLoaded = { hasPw ->
-                    userHasPassword = hasPw
-                    prefs.putBoolean("has_password", hasPw)
-                },
                 onClose = { scope.launch { drawerState.close() } },
                 onSignInClick = { onItemClick(AuthRoute) },
+                onOpenProfileClick = { onItemClick(com.asloobulhayat.eternalecho.ProfileRoute) },
+                onOpenCirclesClick = { onItemClick(com.asloobulhayat.eternalecho.CirclesRoute) },
                 onChangeThemeClick = { showThemeSettingsDialog = true },
                 onChangePasswordClick = { showPasswordDialog = true },
                 playingAsChild = playingAsChild,
@@ -877,18 +874,6 @@ fun MainScreen(
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ApiClient.DONATION_URL))
                         context.startActivity(intent)
                     } catch (_: Exception) {}
-                },
-                onStreakUpdated = { updatedStreak ->
-                    DailyEngagementStore.setStreak(updatedStreak)
-                },
-                onOpenBooks = {
-                    scope.launch { drawerState.close() }
-                    selectedTab = 6
-                    onTabSelected(6)
-                },
-                onOpenLectures = {
-                    scope.launch { drawerState.close() }
-                    onItemClick(com.asloobulhayat.eternalecho.LecturesRoute)
                 },
                 onOpenReminders = {
                     scope.launch { drawerState.close() }
@@ -917,7 +902,7 @@ fun MainScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Profile & Side Menu")
+                            Icon(Icons.Default.Menu, contentDescription = "Menu")
                         }
                     },
                     actions = {
@@ -1116,8 +1101,7 @@ fun MainScreen(
                     adaptiveInfo = adaptiveInfo,
                     onThemeQuizClick = { onItemClick(ThemeQuizSelection) },
                     isLoggedIn = isLoggedIn,
-                    onAccountSwitch = { authVersion++ },
-                    onOpenFajr = onOpenFajr,
+                    onOpenCircles = { onItemClick(com.asloobulhayat.eternalecho.CirclesRoute) },
                 )
                 2 -> SeerahTab(
                     viewModel = viewModel,
@@ -1478,8 +1462,7 @@ fun LeaderboardTab(
     adaptiveInfo: WindowAdaptiveInfo = rememberWindowAdaptiveInfo(),
     onThemeQuizClick: () -> Unit,
     isLoggedIn: Boolean = false,
-    onAccountSwitch: () -> Unit = {},
-    onOpenFajr: () -> Unit = {},
+    onOpenCircles: () -> Unit = {},
 ) {
     val state by viewModel.leaderboardState.collectAsStateWithLifecycle()
 
@@ -1494,7 +1477,35 @@ fun LeaderboardTab(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             if (isLoggedIn) {
-                CirclesSection(onAccountSwitch = onAccountSwitch, onOpenFajr = onOpenFajr)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenCircles),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Circles & family", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Friends, class, and family details",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            "Open",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
             }
             SurahThematicQuizCard(onThemeQuizClick)

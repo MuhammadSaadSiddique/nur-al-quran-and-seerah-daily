@@ -62,6 +62,8 @@ object ScreenAnalytics {
             is AuthRoute -> log(context, "Auth", "AuthScreen")
             is BooksRoute -> log(context, "Books", "BooksScreen")
             is com.asloobulhayat.eternalecho.LecturesRoute -> log(context, "Lectures", "LecturesScreen")
+            is com.asloobulhayat.eternalecho.ProfileRoute -> log(context, "Profile", "ProfileScreen")
+            is com.asloobulhayat.eternalecho.CirclesRoute -> log(context, "Circles", "CirclesScreen")
             is BookPdfReaderRoute -> log(context, "Book Reader", "BookPdfReaderScreen")
             is InsightQuizRoute -> log(
                 context,

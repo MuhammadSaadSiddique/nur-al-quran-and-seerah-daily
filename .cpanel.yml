@@ -7,8 +7,11 @@ deployment:
     - export DEPLOYPATH=/home/YOUR_CPANEL_USERNAME/public_html/
 
     # Copy / Sync application files to production path
-    # Using rsync ensures .git, .env, and local test files are safely excluded
-    - /bin/rsync -av --exclude='.git*' --exclude='.env' --exclude='node_modules' --exclude='tests' --exclude='storage/logs/*' --exclude='storage/framework/sessions/*' ./ $DEPLOYPATH
+    # Using rsync ensures .git, .env, local test files, and the Android app are safely excluded
+    - /bin/rsync -av --exclude='.git*' --exclude='.env' --exclude='node_modules' --exclude='tests' --exclude='mobile-app' --exclude='storage/logs/*' --exclude='storage/framework/sessions/*' ./ $DEPLOYPATH
+
+    # Remove any previously deployed Android source from the web server
+    - /bin/rm -rf $DEPLOYPATH/mobile-app
 
     # Ensure required Laravel storage and cache directories exist with appropriate permissions
     - /bin/mkdir -p $DEPLOYPATH/storage/framework/{sessions,views,cache}

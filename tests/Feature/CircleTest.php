@@ -126,6 +126,77 @@ class CircleTest extends TestCase
             ->assertJsonPath('data.name', 'Ali 2');
     }
 
+    public function test_adult_can_create_a_circle_on_the_website_and_the_api(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('circles.store'), [
+                'name' => 'Web Circle',
+                'kind' => 'friends',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('circles', [
+            'name' => 'Web Circle',
+            'kind' => Circle::KIND_FRIENDS,
+            'owner_user_id' => $user->id,
+        ]);
+
+        $created = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v2/circles', [
+                'name' => 'App Circle',
+                'kind' => 'family',
+            ]);
+
+        $created->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.name', 'App Circle')
+            ->assertJsonPath('data.kind', 'family')
+            ->assertJsonPath('data.role', 'owner')
+            ->assertJsonPath('data.can_manage', true);
+        $this->assertNotEmpty($created->json('data.invite_code'));
+    }
+
+    public function test_circle_create_repairs_a_missing_limits_table(): void
+    {
+        \Illuminate\Support\Facades\Schema::drop('circle_limits');
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v2/circles', [
+                'name' => 'Repaired Limits',
+                'kind' => 'friends',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Repaired Limits');
+
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('circle_limits'));
+    }
+
+    public function test_circle_create_still_works_when_limits_are_unavailable(): void
+    {
+        \Illuminate\Support\Facades\Schema::rename('circle_limits', 'circle_limits_hidden');
+
+        try {
+            $user = User::factory()->create();
+
+            $this->actingAs($user, 'sanctum')
+                ->postJson('/api/v2/circles', [
+                    'name' => 'No Limits',
+                    'kind' => 'friends',
+                ])
+                ->assertOk()
+                ->assertJsonPath('data.name', 'No Limits');
+        } finally {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('circle_limits')
+                && \Illuminate\Support\Facades\Schema::hasTable('circle_limits_hidden')) {
+                \Illuminate\Support\Facades\Schema::rename('circle_limits_hidden', 'circle_limits');
+            }
+        }
+    }
+
     public function test_admin_can_change_circle_limits(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

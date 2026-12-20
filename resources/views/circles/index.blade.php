@@ -23,8 +23,8 @@
         @if(session('status'))
             <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl text-sm font-bold">{{ session('status') }}</div>
         @endif
-        @if(session('error'))
-            <div class="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-sm font-bold">{{ session('error') }}</div>
+        @if(session('error') || $errors->any())
+            <div class="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-sm font-bold">{{ session('error') ?: $errors->first() }}</div>
         @endif
 
         <div class="space-y-3">

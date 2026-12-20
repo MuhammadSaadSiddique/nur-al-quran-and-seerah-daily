@@ -31,6 +31,8 @@ import com.asloobulhayat.eternalecho.ui.kids.KidsShelfScreen
 import com.asloobulhayat.eternalecho.ui.books.BookPdfReaderScreen
 import com.asloobulhayat.eternalecho.ui.books.BooksScreen
 import com.asloobulhayat.eternalecho.ui.lectures.LecturesScreen
+import com.asloobulhayat.eternalecho.ui.main.CirclesScreen
+import com.asloobulhayat.eternalecho.ui.profile.ProfileScreen
 import com.asloobulhayat.eternalecho.ui.search.WordSearchScreen
 import com.asloobulhayat.eternalecho.ui.update.AppUpdateHost
 
@@ -427,6 +429,35 @@ fun MainNavigation(
             modifier = Modifier.safeDrawingPadding()
           )
         }
+        entry<ProfileRoute> {
+          ProfileScreen(
+            onBack = { backStack.removeLastOrNull() },
+            onSignInClick = { backStack.add(AuthRoute) },
+            onOpenBooks = { backStack.add(BooksRoute) },
+            onOpenLectures = { backStack.add(LecturesRoute) },
+            onOpenCircles = { backStack.add(CirclesRoute) },
+            onSwitchToChild = { backStack.add(KidsRoute) },
+            onExitChild = { askKidsPin = true },
+            onLoggedOut = {
+              while (backStack.size > 1) backStack.removeLastOrNull()
+            },
+            modifier = Modifier.safeDrawingPadding()
+          )
+        }
+        entry<CirclesRoute> {
+          val token = prefs.getString("api_token", null)
+          val loggedIn = prefs.getInt("user_id", -1) > 0 && !token.isNullOrBlank()
+          CirclesScreen(
+            onBack = { backStack.removeLastOrNull() },
+            onAccountSwitch = {
+              while (backStack.size > 1) backStack.removeLastOrNull()
+            },
+            onOpenFajr = { backStack.add(KidsFajrRoute(parent = true)) },
+            onSignInClick = { backStack.add(AuthRoute) },
+            isLoggedIn = loggedIn,
+            modifier = Modifier.safeDrawingPadding()
+          )
+        }
         entry<BookPdfReaderRoute> { key ->
           BookPdfReaderScreen(
             bookId = key.bookId,
@@ -467,6 +498,6 @@ private fun androidx.navigation3.runtime.NavKey?.allowedDuringKids(): Boolean {
     || this is KidsFajrRoute
     || this is SalahRoute || this is RemindersRoute || this is ThemeQuizSelection || this is PlayThemeQuiz
     || this is SurahNavKey || this is QuranReadRoute || this is BooksRoute || this is BookPdfReaderRoute
-    || this is LecturesRoute
+    || this is LecturesRoute || this is ProfileRoute
 }
 

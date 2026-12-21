@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', ($insight['title'] ?? 'Prophetic Seerah') . ' — Seerah Insight & Reflections')
 @section('meta_description', \Illuminate\Support\Str::limit(strip_tags($insight['text'] ?? "Explore profound historical lessons and reflections from the Prophetic Seerah regarding " . ($insight['title'] ?? 'Prophet Muhammad')), 155))
-@section('canonical', route('seerah'))
+@section('canonical', \App\Support\SeoCanonical::url(route('seerah')))
 
 @push('schema')
 <script type="application/ld+json">

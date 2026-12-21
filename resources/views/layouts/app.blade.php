@@ -12,7 +12,7 @@
         'seoKeywords' => trim($__env->yieldContent('keywords')) ?: config('seo.keywords'),
         'seoImage' => trim($__env->yieldContent('og_image')) ?: asset(config('seo.image')),
         'seoImageAlt' => trim($__env->yieldContent('og_image_alt')) ?: config('seo.image_alt'),
-        'seoCanonical' => trim($__env->yieldContent('canonical')) ?: url()->current(),
+        'seoCanonical' => html_entity_decode(trim($__env->yieldContent('canonical')), ENT_QUOTES, 'UTF-8') ?: url()->current(),
         'seoRobots' => trim($__env->yieldContent('robots')) ?: 'index, follow',
         'seoType' => trim($__env->yieldContent('og_type')) ?: 'website',
         'seoAuthor' => trim($__env->yieldContent('author_meta')) ?: config('seo.author'),

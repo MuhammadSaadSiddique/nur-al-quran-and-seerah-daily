@@ -1,8 +1,48 @@
 @extends('layouts.app')
 
-@section('title', 'Islamic Lectures — The Eternal Echo')
-@section('meta_description', 'Watch curated Islamic lectures from official scholar channels. Tafsir, seerah, education, and reminders in Urdu and English.')
-@section('canonical', route('lectures.index'))
+@php
+    $lecturesCanonical = \App\Support\SeoCanonical::url(route('lectures.index'), request(), ['speaker', 'topic', 'language', 'page']);
+    $activeFilters = array_filter([
+        ! empty($filters['topic']) ? ucfirst($filters['topic']) : null,
+        ! empty($filters['language']) ? ($filters['language'] === 'ur' ? 'Urdu' : 'English') : null,
+    ]);
+    $lecturesTitle = $activeFilters !== []
+        ? implode(' · ', $activeFilters).' Islamic Lectures — The Eternal Echo'
+        : 'Islamic Lectures — The Eternal Echo';
+    $lecturesDescription = 'Watch curated Islamic lectures from official scholar channels. Tafsir, seerah, education, and reminders in Urdu and English.';
+    $schemaFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP;
+    $breadcrumbSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'BreadcrumbList',
+        'itemListElement' => [
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Lectures', 'item' => route('lectures.index')],
+        ],
+    ];
+    $collectionSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'CollectionPage',
+        'name' => $lecturesTitle,
+        'description' => $lecturesDescription,
+        'url' => $lecturesCanonical,
+    ];
+@endphp
+
+@section('title', $lecturesTitle)
+@section('meta_description', $lecturesDescription)
+@section('canonical', $lecturesCanonical)
+@if(request()->filled('q') || $lectures->isEmpty())
+@section('robots', 'noindex, follow')
+@endif
+
+@push('schema')
+<script type="application/ld+json">
+{!! json_encode($breadcrumbSchema, $schemaFlags) !!}
+</script>
+<script type="application/ld+json">
+{!! json_encode($collectionSchema, $schemaFlags) !!}
+</script>
+@endpush
 
 @section('content')
 <div class="max-w-6xl mx-auto space-y-6 pb-10 animate-fadeIn">
@@ -52,7 +92,7 @@
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             @foreach($lectures as $lecture)
                 <a href="{{ route('lectures.show', $lecture->slug) }}" class="bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm hover:border-emerald-200 transition-all">
-                    <img src="{{ $lecture->thumbnailUrl() }}" alt="" class="w-full aspect-video object-cover bg-slate-100">
+                    <img src="{{ $lecture->thumbnailUrl() }}" alt="{{ $lecture->title }}" class="w-full aspect-video object-cover bg-slate-100">
                     <div class="p-5 space-y-2">
                         <p class="text-xs font-black uppercase tracking-widest text-emerald-700">{{ $lecture->speaker?->name }} · {{ $lecture->languageLabel() }}</p>
                         <h2 class="text-lg font-black text-slate-900">{{ $lecture->title }}</h2>

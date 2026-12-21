@@ -2,6 +2,10 @@
 
 @section('title', 'Authentic Duas with Quran & Hadith References and Word-by-Word Meanings')
 @section('meta_description', 'Explore a rich library of authentic Quranic and Prophetic Duas with word-by-word meanings, English and Urdu translations, spiritual commentary, audio recitation, and Hadith references.')
+@section('canonical', \App\Support\SeoCanonical::url(route('duas.index'), request(), ['category', 'page']))
+@if(request()->filled('search'))
+@section('robots', 'noindex, follow')
+@endif
 
 @section('content')
 <div class="space-y-10 pb-16 animate-fadeIn" x-data="{

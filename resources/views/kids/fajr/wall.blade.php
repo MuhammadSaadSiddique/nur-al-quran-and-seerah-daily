@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Kids of Fajr — The Eternal Echo')
 @section('meta_description', 'Kids of Fajr is a daily movement. Children pray Fajr, tell one morning story, add a picture, and share it so more kids join.')
-@section('canonical', route('kids.fajr.wall'))
+@section('canonical', \App\Support\SeoCanonical::url(route('kids.fajr.wall')))
 
 @section('content')
     <div class="-mx-4 -my-8 px-4 sm:px-6 py-8 sm:py-10">

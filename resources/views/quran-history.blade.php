@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', ($insight['title'] ?? 'Quranic History') . ' — Historical Context & Preservation')
 @section('meta_description', \Illuminate\Support\Str::limit(strip_tags($insight['text'] ?? "Learn about the historical revelation, compilation, and preservation of the Holy Quran: " . ($insight['title'] ?? '')), 155))
-@section('canonical', route('quran.history'))
+@section('canonical', \App\Support\SeoCanonical::url(route('quran.history')))
 
 @push('schema')
 <script type="application/ld+json">

@@ -2,6 +2,18 @@
 
 @section('title', 'Explore Quranic Lens — Quranic Research & Tagging Platform')
 @section('meta_description', 'Connect any verse of the Quran to classical Tafsir, Hadith, chronological Seerah, modern science, archaeology, and comparative scriptures.')
+@php
+    $currentTab = request('tab', 'surahs');
+    $isAuthGatedTab = in_array($currentTab, ['science', 'seerat', 'hadith', 'history', 'bible', 'torah'], true) && ! auth()->check();
+    $shouldNoindexLens = request()->filled('search') || $currentTab === 'pending' || $isAuthGatedTab;
+    $lensCanonical = $currentTab === 'videos'
+        ? \App\Support\SeoCanonical::url(route('welcome'), request(), ['tab', 'page'])
+        : route('welcome');
+@endphp
+@section('canonical', $lensCanonical)
+@if($shouldNoindexLens)
+@section('robots', 'noindex, follow')
+@endif
 
 @section('content')
     <div class="space-y-12 pb-10 animate-fadeIn" x-data="{ searchSurah: '', addModalOpen: false, videoModalOpen: false, currentVideoUrl: '', currentRawVideoUrl: '', currentVideoPlatform: '', currentVideoTitle: '', verifyModalOpen: false, selectedContribId: null, selectedContribTitle: '' }">

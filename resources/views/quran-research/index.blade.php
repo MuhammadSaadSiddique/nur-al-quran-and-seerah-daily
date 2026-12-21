@@ -2,6 +2,10 @@
 
 @section('title', 'Quran Research Contributions & Video Gallery')
 @section('meta_description', 'Contribute and explore Quranic research, watch verified explanatory videos, and participate in peer verification.')
+@section('canonical', \App\Support\SeoCanonical::url(route('research.contributions.index')))
+@if(request()->filled('search'))
+@section('robots', 'noindex, follow')
+@endif
 
 @section('content')
 <div class="space-y-8 pb-12 animate-fadeIn" x-data="{ videoModalOpen: false, currentVideoUrl: '', currentVideoTitle: '', verifyModalOpen: false, selectedContribId: null, selectedContribTitle: '' }">

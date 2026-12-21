@@ -120,24 +120,8 @@ fun CirclesSection(onAccountSwitch: () -> Unit, onOpenFajr: () -> Unit = {}) {
                 CircularProgressIndicator()
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            circles.forEach { circle ->
-                TextButton(onClick = {
-                    scope.launch {
-                        loading = true
-                        try {
-                            detail = ApiClient.fetchCircle(circle.id, "weekly")
-                            message = null
-                        } catch (e: Exception) {
-                            message = e.message
-                        } finally {
-                            loading = false
-                        }
-                    }
-                }) {
-                    Text("${circle.name} · ${circle.kind}")
-                }
-            }
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("New circle") }, modifier = Modifier.fillMaxWidth())
+
+            OutlinedTextField(value = name, onValueChange = { name = it }, maxLines = 1, label = { Text("New circle") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("friends", "class", "family").forEach { option ->
                     TextButton(onClick = { kind = option }) {
@@ -158,7 +142,7 @@ fun CirclesSection(onAccountSwitch: () -> Unit, onOpenFajr: () -> Unit = {}) {
                     }
                 }
             }, enabled = name.isNotBlank()) { Text("Create") }
-            OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Invite code") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = code, onValueChange = { code = it },maxLines = 1, label = { Text("Invite code") }, modifier = Modifier.fillMaxWidth())
             Button(onClick = {
                 scope.launch {
                     loading = true
@@ -173,7 +157,23 @@ fun CirclesSection(onAccountSwitch: () -> Unit, onOpenFajr: () -> Unit = {}) {
                     }
                 }
             }, enabled = code.isNotBlank()) { Text("Join") }
-
+            circles.forEach { circle ->
+                TextButton(onClick = {
+                    scope.launch {
+                        loading = true
+                        try {
+                            detail = ApiClient.fetchCircle(circle.id, "weekly")
+                            message = null
+                        } catch (e: Exception) {
+                            message = e.message
+                        } finally {
+                            loading = false
+                        }
+                    }
+                }) {
+                    Text("${circle.name} · ${circle.kind}")
+                }
+            }
             detail?.let { open ->
                 Text("${open.circle.name} this week", fontWeight = FontWeight.Bold)
                 open.circle.inviteCode?.let { Text("Code $it") }

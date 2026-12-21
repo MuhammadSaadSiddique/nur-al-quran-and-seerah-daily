@@ -1,6 +1,8 @@
 @php
     $playStoreUrl = 'https://play.google.com/store/apps/details?id=com.asloobulhayat.eternalecho';
     $projectUrl = 'https://asloobulhayat.com';
+    $landingTitle = 'The Eternal Echo — Quran, Seerah, Salah & Masjid Directory';
+    $landingDescription = 'Connected Islamic learning: Quranic Lens, root search, para & Seerah quizzes, Salah times, masjid near me, authentic duas, book circles & kids games.';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
@@ -9,8 +11,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @include('partials.seo', [
-        'seoTitle' => 'The Eternal Echo — Quran, Seerah & Islamic Reflection',
-        'seoDescription' => 'Explore the Quran and Seerah: science and Hadith connections, authentic duas, para quizzes, books, lectures, competitions, and kids games. Free from Asloob ul Hayat.',
+        'seoTitle' => $landingTitle,
+        'seoDescription' => $landingDescription,
+        'seoKeywords' => "The Eternal Echo, Asloob ul Hayat, Quranic Lens, Quran quizzes, Seerah quizzes, masjid near me, women's prayer area, salah times, jamat times, authentic duas, Islamic book circles, Islamic competitions, kids Islamic games, Quran root word search",
         'seoCanonical' => route('lens.landing'),
     ])
     <link rel="icon" href="{{ asset('eternal.png') }}" type="image/png">
@@ -18,14 +21,38 @@
     <script type="application/ld+json">
     {
         "@@context": "https://schema.org",
+        "@@type": "WebSite",
+        "name": "The Eternal Echo",
+        "alternateName": "The Eternal Echo & Quranic Lens",
+        "url": "{{ route('lens.landing') }}",
+        "publisher": {
+            "@@type": "Organization",
+            "name": "Asloob ul Hayat",
+            "url": "{{ $projectUrl }}",
+            "sameAs": [
+                "{{ $projectUrl }}",
+                "{{ route('lens.landing') }}",
+                "{{ $playStoreUrl }}"
+            ],
+            "logo": {
+                "@@type": "ImageObject",
+                "url": "{{ asset('eternal.png') }}"
+            }
+        }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@@context": "https://schema.org",
         "@@type": "WebPage",
-        "name": "The Eternal Echo — Quran, Seerah & Islamic Reflection",
-        "description": @json(config('seo.description')),
+        "name": @json($landingTitle),
+        "description": @json($landingDescription),
         "image": "{{ asset(config('seo.image')) }}",
         "url": "{{ route('lens.landing') }}",
         "publisher": {
             "@@type": "Organization",
             "name": "Asloob ul Hayat",
+            "url": "{{ $projectUrl }}",
             "logo": {
                 "@@type": "ImageObject",
                 "url": "{{ asset('eternal.png') }}"

@@ -824,6 +824,43 @@ fun MainScreen(
                         onItemClick(com.asloobulhayat.eternalecho.SurveyRoute)
                     is DeepLinkDestination.Competition ->
                         onItemClick(com.asloobulhayat.eternalecho.CompetitionRoute(destination.slug))
+                    is DeepLinkDestination.Auth -> {
+                        if (destination.referralCode.isNotBlank()) {
+                            prefs.putString("pending_affiliate_code", destination.referralCode)
+                        }
+                        if (isLoggedIn) {
+                            selectedTab = 0
+                            onTabSelected(0)
+                        } else {
+                            onItemClick(AuthRoute)
+                        }
+                    }
+                    is DeepLinkDestination.QuranResearch ->
+                        onItemClick(com.asloobulhayat.eternalecho.QuranResearchRoute(destination.tab, destination.contribute, destination.category))
+                    is DeepLinkDestination.Books -> {
+                        val bid = destination.bookId
+                        if (bid != null && bid > 0) {
+                            onItemClick(com.asloobulhayat.eternalecho.BookPdfReaderRoute(bid))
+                        } else {
+                            onItemClick(com.asloobulhayat.eternalecho.BooksRoute)
+                        }
+                    }
+                    is DeepLinkDestination.Lectures ->
+                        onItemClick(com.asloobulhayat.eternalecho.LecturesRoute)
+                    is DeepLinkDestination.Profile ->
+                        onItemClick(com.asloobulhayat.eternalecho.ProfileRoute)
+                    is DeepLinkDestination.Circles ->
+                        onItemClick(com.asloobulhayat.eternalecho.CirclesRoute)
+                    is DeepLinkDestination.Kids ->
+                        onItemClick(com.asloobulhayat.eternalecho.KidsRoute)
+                    is DeepLinkDestination.KidsPlay ->
+                        onItemClick(com.asloobulhayat.eternalecho.KidsPlayRoute(destination.slug))
+                    is DeepLinkDestination.KidsLeaderboard ->
+                        onItemClick(com.asloobulhayat.eternalecho.KidsLeaderboardRoute)
+                    is DeepLinkDestination.KidsFajr ->
+                        onItemClick(com.asloobulhayat.eternalecho.KidsFajrRoute(parent = destination.parent))
+                    is DeepLinkDestination.Search ->
+                        onItemClick(com.asloobulhayat.eternalecho.WordSearchRoute(destination.query))
                 }
             }
         )

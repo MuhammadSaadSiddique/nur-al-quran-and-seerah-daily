@@ -170,6 +170,9 @@ fun AuthScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    val context = LocalContext.current
+    val prefs = remember { com.asloobulhayat.eternalecho.security.SecurePreferences.getInstance(context) }
+
     var method by remember { mutableStateOf("otp") } // "otp" or "password"
     var phase by remember { mutableStateOf("email") } // "email", "otp", "set_password"
 
@@ -177,7 +180,7 @@ fun AuthScreen(
     var otpEmail by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var otp by remember { mutableStateOf("") }
-    var inviteCode by remember { mutableStateOf("") }
+    var inviteCode by remember { mutableStateOf(prefs.getString("pending_affiliate_code", "") ?: "") }
     var resendCooldownSeconds by remember { mutableStateOf(0) }
     var resendMessage by remember { mutableStateOf<String?>(null) }
     var sessionForSetPassword by remember { mutableStateOf<UserSession?>(null) }
@@ -197,8 +200,6 @@ fun AuthScreen(
         }
     }
 
-    val context = LocalContext.current
-    val prefs = remember { com.asloobulhayat.eternalecho.security.SecurePreferences.getInstance(context) }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
@@ -210,6 +211,7 @@ fun AuthScreen(
 
     val submitAuth: () -> Unit = {
         val saveSessionToPrefs: (UserSession, Boolean) -> Unit = { session, hasPassword ->
+            prefs.remove("pending_affiliate_code")
             prefs.putInt("user_id", session.userId)
             prefs.putString("user_name", session.name)
             prefs.putString("user_email", session.email)

@@ -102,6 +102,16 @@ fun MainNavigation(
           is DeepLinkDestination.Quiz -> backStack.add(ThemeQuizSelection)
           is DeepLinkDestination.Salah -> if (backStack.lastOrNull() != SalahRoute) backStack.add(SalahRoute)
           is DeepLinkDestination.Reminders -> if (backStack.lastOrNull() != RemindersRoute) backStack.add(RemindersRoute)
+          is DeepLinkDestination.Books -> {
+            val bid = destination.bookId
+            if (bid != null && bid > 0) backStack.add(BookPdfReaderRoute(bid)) else backStack.add(BooksRoute)
+          }
+          is DeepLinkDestination.Lectures -> if (backStack.lastOrNull() != LecturesRoute) backStack.add(LecturesRoute)
+          is DeepLinkDestination.Profile -> if (backStack.lastOrNull() != ProfileRoute) backStack.add(ProfileRoute)
+          is DeepLinkDestination.Kids -> if (backStack.lastOrNull() != KidsRoute) backStack.add(KidsRoute)
+          is DeepLinkDestination.KidsPlay -> backStack.add(KidsPlayRoute(destination.slug))
+          is DeepLinkDestination.KidsLeaderboard -> if (backStack.lastOrNull() != KidsLeaderboardRoute) backStack.add(KidsLeaderboardRoute)
+          is DeepLinkDestination.KidsFajr -> backStack.add(KidsFajrRoute(parent = destination.parent))
           else -> Unit
         }
         onDeepLinkHandled()
@@ -145,6 +155,60 @@ fun MainNavigation(
         is DeepLinkDestination.Competition -> {
           ensureMainUnderneath()
           backStack.add(CompetitionRoute(destination.slug))
+        }
+        is DeepLinkDestination.Auth -> {
+          if (destination.referralCode.isNotBlank()) {
+            prefs.putString("pending_affiliate_code", destination.referralCode)
+          }
+          val token = prefs.getString("api_token", null)
+          val loggedIn = prefs.getInt("user_id", -1) > 0 && !token.isNullOrBlank()
+          if (loggedIn) {
+            showMainTab(0)
+          } else {
+            ensureMainUnderneath()
+            if (backStack.lastOrNull() != AuthRoute) backStack.add(AuthRoute)
+          }
+        }
+        is DeepLinkDestination.QuranResearch -> {
+          ensureMainUnderneath()
+          backStack.add(QuranResearchRoute(destination.tab, destination.contribute, destination.category))
+        }
+        is DeepLinkDestination.Books -> {
+          ensureMainUnderneath()
+          val bid = destination.bookId
+          if (bid != null && bid > 0) backStack.add(BookPdfReaderRoute(bid)) else backStack.add(BooksRoute)
+        }
+        is DeepLinkDestination.Lectures -> {
+          ensureMainUnderneath()
+          if (backStack.lastOrNull() != LecturesRoute) backStack.add(LecturesRoute)
+        }
+        is DeepLinkDestination.Profile -> {
+          ensureMainUnderneath()
+          if (backStack.lastOrNull() != ProfileRoute) backStack.add(ProfileRoute)
+        }
+        is DeepLinkDestination.Circles -> {
+          ensureMainUnderneath()
+          if (backStack.lastOrNull() != CirclesRoute) backStack.add(CirclesRoute)
+        }
+        is DeepLinkDestination.Kids -> {
+          ensureMainUnderneath()
+          if (backStack.lastOrNull() != KidsRoute) backStack.add(KidsRoute)
+        }
+        is DeepLinkDestination.KidsPlay -> {
+          ensureMainUnderneath()
+          backStack.add(KidsPlayRoute(destination.slug))
+        }
+        is DeepLinkDestination.KidsLeaderboard -> {
+          ensureMainUnderneath()
+          if (backStack.lastOrNull() != KidsLeaderboardRoute) backStack.add(KidsLeaderboardRoute)
+        }
+        is DeepLinkDestination.KidsFajr -> {
+          ensureMainUnderneath()
+          backStack.add(KidsFajrRoute(parent = destination.parent))
+        }
+        is DeepLinkDestination.Search -> {
+          ensureMainUnderneath()
+          backStack.add(WordSearchRoute(destination.query))
         }
       }
       onDeepLinkHandled()

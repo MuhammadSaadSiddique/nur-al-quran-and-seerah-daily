@@ -1,6 +1,39 @@
 @extends('layouts.app')
-@section('title', 'Competitions - The Eternal Echo')
+@php
+    $competitionNames = collect($competitions)->pluck('title')->filter()->values();
+    $competitionsSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'CollectionPage',
+        'name' => 'Islamic Community Competitions — The Eternal Echo',
+        'description' => 'Join the New Year and Ramadan Islamic community competitions. Earn points through Quran research, Seerah quizzes, book circles, and mosque contributions.',
+        'url' => route('competitions.index'),
+        'mainEntity' => [
+            '@type' => 'ItemList',
+            'numberOfItems' => collect($competitions)->count(),
+            'itemListElement' => collect($competitions)->values()->map(function ($comp, $index) {
+                return [
+                    '@type' => 'ListItem',
+                    'position' => $index + 1,
+                    'item' => [
+                        '@type' => 'Event',
+                        'name' => $comp->title,
+                        'url' => route('competitions.show', $comp->slug),
+                        'startDate' => $comp->starts_at->toAtomString(),
+                        'endDate' => $comp->ends_at->toAtomString(),
+                        'eventAttendanceMode' => 'https://schema.org/OnlineEventAttendanceMode',
+                    ],
+                ];
+            })->all(),
+        ],
+    ];
+@endphp
+@section('title', 'Islamic Competitions — The Eternal Echo')
 @section('meta_description', 'Join the New Year and Ramadan community competitions. Earn points, keep a streak, and unlock the season planner.')
+@section('keywords', collect(['Islamic competition', 'Quran competition', 'Ramadan challenge', 'Seerah quiz competition', 'The Eternal Echo'])->merge($competitionNames)->unique()->implode(', '))
+@section('canonical', route('competitions.index'))
+@section('schema')
+    <script type="application/ld+json">{!! json_encode($competitionsSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+@endsection
 
 @section('content')
     <div class="space-y-10 pb-10 animate-fadeIn">

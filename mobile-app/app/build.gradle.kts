@@ -13,8 +13,8 @@ android {
         applicationId = "com.asloobulhayat.eternalecho"
         minSdk = 24
         targetSdk = 37
-        versionCode = 12
-        versionName = "3.5"
+        versionCode = 13
+        versionName = "4.0"
     }
 
     buildTypes {

@@ -211,6 +211,99 @@ class DeepLinkHelperTest {
     }
 
     @Test
+    fun testReferralAndAuthDeepLinks() {
+        assertEquals(
+            DeepLinkDestination.Auth("abc12345"),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/a/AbC12345")
+        )
+        assertEquals(
+            DeepLinkDestination.Auth("xyz98765"),
+            DeepLinkHelper.parse("eternalecho://a/xyz98765")
+        )
+        assertEquals(
+            DeepLinkDestination.Auth("abc12345"),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/ref/abc12345")
+        )
+        assertEquals(
+            DeepLinkDestination.Auth("abc12345"),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/login?ref=AbC12345")
+        )
+        assertEquals(
+            DeepLinkDestination.Auth("abc12345"),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/?ref=abc12345")
+        )
+        assertEquals(
+            DeepLinkDestination.Auth(""),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/login")
+        )
+        assertNull(DeepLinkHelper.externalWebUrl("https://theeternalecho.asloobulhayat.com/a/abc12345"))
+        assertEquals(
+            "https://theeternalecho.asloobulhayat.com/a/abc12345",
+            DeepLinkHelper.getReferralUrl("AbC12345")
+        )
+    }
+
+    @Test
+    fun testAdditionalAppDeepLinks() {
+        assertEquals(
+            DeepLinkDestination.QuranResearch(),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/quran-research")
+        )
+        assertEquals(
+            DeepLinkDestination.QuranResearch(tab = "published", contribute = true),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/quran-research/contributions/create")
+        )
+        assertEquals(
+            DeepLinkDestination.Books(),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/books")
+        )
+        assertEquals(
+            DeepLinkDestination.Books(12),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/books/12/read")
+        )
+        assertEquals(
+            DeepLinkDestination.Lectures,
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/lectures")
+        )
+        assertEquals(
+            DeepLinkDestination.Profile,
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/profile")
+        )
+        assertEquals(
+            DeepLinkDestination.Circles,
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/circles")
+        )
+        assertEquals(
+            DeepLinkDestination.Kids,
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/kids")
+        )
+        assertEquals(
+            DeepLinkDestination.KidsLeaderboard,
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/kids/leaderboard")
+        )
+        assertEquals(
+            DeepLinkDestination.KidsFajr(parent = false),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/kids/fajr")
+        )
+        assertEquals(
+            DeepLinkDestination.KidsPlay("word-builder"),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/kids/word-builder")
+        )
+        assertEquals(
+            DeepLinkDestination.KidsFajr(parent = true),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/kids-of-fajr")
+        )
+        assertEquals(
+            DeepLinkDestination.Search("mercy"),
+            DeepLinkHelper.parse("https://theeternalecho.asloobulhayat.com/search?q=mercy")
+        )
+        assertEquals(
+            DeepLinkDestination.Search("mercy"),
+            DeepLinkHelper.parse("eternalecho://search?q=mercy")
+        )
+    }
+
+    @Test
     fun testInvalidOrUnsupportedUrls() {
         assertNull(DeepLinkHelper.parse(null as String?))
         assertNull(DeepLinkHelper.parse(null as android.net.Uri?))

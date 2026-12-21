@@ -1,6 +1,43 @@
 @extends('layouts.app')
-@section('title', $competition->title.' - The Eternal Echo')
-@section('meta_description', 'Earn competition points for community actions and unlock the '.$competition->reward_title.'.')
+@php
+    $competitionDescription = 'Earn competition points for community actions in '.$competition->title.' ('.$competition->starts_at->format('j M Y').' – '.$competition->ends_at->format('j M Y').') and unlock the '.$competition->reward_title.'.';
+    $competitionEventSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'Event',
+        'name' => $competition->title,
+        'description' => $competitionDescription,
+        'url' => route('competitions.show', $competition->slug),
+        'startDate' => $competition->starts_at->toAtomString(),
+        'endDate' => $competition->ends_at->toAtomString(),
+        'eventAttendanceMode' => 'https://schema.org/OnlineEventAttendanceMode',
+        'eventStatus' => $competition->isEnded()
+            ? 'https://schema.org/EventCompleted'
+            : 'https://schema.org/EventScheduled',
+        'location' => [
+            '@type' => 'VirtualLocation',
+            'url' => route('competitions.show', $competition->slug),
+        ],
+        'organizer' => [
+            '@type' => 'Organization',
+            'name' => config('seo.site_name', 'The Eternal Echo'),
+            'url' => url('/'),
+        ],
+        'offers' => [
+            '@type' => 'Offer',
+            'price' => '0',
+            'priceCurrency' => 'USD',
+            'availability' => 'https://schema.org/InStock',
+            'url' => route('competitions.show', $competition->slug),
+        ],
+    ];
+@endphp
+@section('title', $competition->title.' — Islamic Competition | The Eternal Echo')
+@section('meta_description', \Illuminate\Support\Str::limit($competitionDescription, 160))
+@section('keywords', implode(', ', array_filter([$competition->title, $competition->season, 'Islamic competition', 'Quran competition', 'Ramadan challenge', $competition->reward_title, 'The Eternal Echo'])))
+@section('canonical', route('competitions.show', $competition->slug))
+@section('schema')
+    <script type="application/ld+json">{!! json_encode($competitionEventSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+@endsection
 
 @section('content')
     @php

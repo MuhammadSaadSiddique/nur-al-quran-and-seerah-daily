@@ -17,7 +17,14 @@
         'image' => $bookImage,
         'numberOfPages' => $book->total_pages,
         'inLanguage' => 'en',
+        'publisher' => [
+            '@type' => 'Organization',
+            'name' => config('seo.site_name', 'The Eternal Echo'),
+        ],
     ];
+    if ($book->published_year) {
+        $bookSchema['datePublished'] = (string) $book->published_year;
+    }
     if ($book->authorNames() !== []) {
         $bookSchema['author'] = array_map(
             fn (string $name) => ['@type' => 'Person', 'name' => $name],

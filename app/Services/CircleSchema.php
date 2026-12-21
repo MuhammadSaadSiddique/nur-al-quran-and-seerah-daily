@@ -23,6 +23,7 @@ class CircleSchema
         $this->ensureCirclesTable();
         $this->ensureMembersTable();
         $this->ensureLimitsTable();
+        $this->ensureForeignKeyTypes();
     }
 
     private function ensureUserColumns(): void
@@ -226,10 +227,109 @@ class CircleSchema
             return;
         }
 
+        $type = strtoupper((string) ($info['type'] ?? 'BIGINT UNSIGNED'));
         DB::statement(sprintf(
-            'ALTER TABLE `%s` MODIFY `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT',
-            str_replace('`', '', $table)
+            'ALTER TABLE `%s` MODIFY `id` %s NOT NULL AUTO_INCREMENT',
+            str_replace('`', '', $table),
+            $type
         ));
+    }
+
+    private function ensureForeignKeyTypes(): void
+    {
+        $this->ensureMatchingIntegerColumn('circles', 'owner_user_id', 'users', 'id', false);
+        $this->ensureMatchingIntegerColumn('circle_members', 'user_id', 'users', 'id', false);
+        $this->ensureMatchingIntegerColumn('circle_members', 'circle_id', 'circles', 'id', false);
+        $this->ensureMatchingIntegerColumn('users', 'managed_by_user_id', 'users', 'id', true);
+    }
+
+    private function ensureMatchingIntegerColumn(
+        string $table,
+        string $column,
+        string $parentTable,
+        string $parentColumn,
+        bool $nullable
+    ): void {
+        if (!$this->usesMysql()
+            || !Schema::hasTable($table)
+            || !Schema::hasTable($parentTable)
+            || !Schema::hasColumn($table, $column)
+            || !Schema::hasColumn($parentTable, $parentColumn)) {
+            return;
+        }
+
+        $child = collect(Schema::getColumns($table))->firstWhere('name', $column);
+        $parent = collect(Schema::getColumns($parentTable))->firstWhere('name', $parentColumn);
+        $childType = strtolower((string) ($child['type'] ?? ''));
+        $parentType = strtolower((string) ($parent['type'] ?? ''));
+        $typesDiffer = $childType !== '' && $parentType !== '' && $childType !== $parentType;
+        $hasForeignKey = $this->hasForeignKey($table, $column);
+
+        if (!$typesDiffer && $hasForeignKey) {
+            return;
+        }
+
+        if ($typesDiffer) {
+            $this->dropForeignKeysOnColumn($table, $column);
+            $nullSql = ($nullable || !empty($child['nullable'])) ? 'NULL' : 'NOT NULL';
+            DB::statement(sprintf(
+                'ALTER TABLE `%s` MODIFY `%s` %s %s',
+                str_replace('`', '', $table),
+                str_replace('`', '', $column),
+                strtoupper($parentType),
+                $nullSql
+            ));
+            $hasForeignKey = false;
+        }
+
+        if (!$hasForeignKey && !$this->hasOrphanKeys($table, $column, $parentTable, $parentColumn)) {
+            Schema::table($table, function (Blueprint $blueprint) use ($column, $parentTable, $parentColumn) {
+                $blueprint->foreign($column)->references($parentColumn)->on($parentTable)->cascadeOnDelete();
+            });
+        }
+    }
+
+    private function hasForeignKey(string $table, string $column): bool
+    {
+        try {
+            foreach (Schema::getForeignKeys($table) as $foreignKey) {
+                if (($foreignKey['columns'] ?? []) === [$column]) {
+                    return true;
+                }
+            }
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return false;
+    }
+
+    private function dropForeignKeysOnColumn(string $table, string $column): void
+    {
+        try {
+            $foreignKeys = Schema::getForeignKeys($table);
+        } catch (\Throwable) {
+            return;
+        }
+
+        foreach ($foreignKeys as $foreignKey) {
+            if (($foreignKey['columns'] ?? []) !== [$column] || empty($foreignKey['name'])) {
+                continue;
+            }
+
+            Schema::table($table, function (Blueprint $blueprint) use ($foreignKey) {
+                $blueprint->dropForeign($foreignKey['name']);
+            });
+        }
+    }
+
+    private function hasOrphanKeys(string $table, string $column, string $parentTable, string $parentColumn): bool
+    {
+        return DB::table($table)
+            ->leftJoin($parentTable, $table.'.'.$column, '=', $parentTable.'.'.$parentColumn)
+            ->whereNotNull($table.'.'.$column)
+            ->whereNull($parentTable.'.'.$parentColumn)
+            ->exists();
     }
 
     /**

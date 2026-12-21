@@ -1,6 +1,67 @@
 @extends('layouts.app')
-@section('title', 'Prayer Times - The Eternal Echo')
-@section('meta_description', 'Today’s salah times for your location. Opening this page completes your daily prayer task.')
+@php
+    $prayerPlayStoreUrl = 'https://play.google.com/store/apps/details?id=com.asloobulhayat.eternalecho';
+    $prayerSeoDescription = "Find accurate daily Salah times, Jumu'ah & Jamat schedules, and a masjid near me with women's prayer area, wudu, parking, and wheelchair access on The Eternal Echo.";
+    $prayerSchema = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'WebPage',
+                'name' => "Salah Times & Masjid Near Me (Women's Prayer Area, Jamat Times) — The Eternal Echo",
+                'description' => $prayerSeoDescription,
+                'url' => route('prayer'),
+            ],
+            [
+                '@type' => 'MobileApplication',
+                'name' => 'The Eternal Echo: Quran & Salah',
+                'operatingSystem' => 'Android',
+                'applicationCategory' => 'LifestyleApplication',
+                'downloadUrl' => $prayerPlayStoreUrl,
+                'offers' => [
+                    '@type' => 'Offer',
+                    'price' => '0',
+                    'priceCurrency' => 'USD',
+                ],
+            ],
+            [
+                '@type' => 'FAQPage',
+                'mainEntity' => [
+                    [
+                        '@type' => 'Question',
+                        'name' => "How do I find a masjid near me with a women's prayer area?",
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => "Open the Mosque & Jamat Directory in The Eternal Echo Android app to search nearby masajid by distance and check community-verified facilities including women's prayer areas, wudu areas, parking, and wheelchair access.",
+                        ],
+                    ],
+                    [
+                        '@type' => 'Question',
+                        'name' => 'How are daily Salah and Jamat times provided?',
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => 'Daily Salah times (Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha) are calculated astronomically for your coordinates with Hanafi and Standard Asr support, alongside community-verified Jamat and Jumu’ah times for local mosques.',
+                        ],
+                    ],
+                    [
+                        '@type' => 'Question',
+                        'name' => 'Can I add or update a local mosque and its Jamat schedule?',
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => 'Yes. Users can add missing masajid, submit or verify Jamat times, and update facility details such as sisters’ prayer space, wudu, parking, and wheelchair accessibility.',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ];
+@endphp
+@section('title', "Salah Times & Masjid Near Me (Women's Prayer Area, Jamat Times) — The Eternal Echo")
+@section('meta_description', $prayerSeoDescription)
+@section('keywords', "masjid near me, mosque near me, pray area for women, women's prayer area mosque, sisters prayer space, jamat times near me, jumuah prayer times, salah times today, adhan reminder app, wudu area mosque, wheelchair accessible mosque, The Eternal Echo")
+@section('canonical', route('prayer'))
+@section('schema')
+    <script type="application/ld+json">{!! json_encode($prayerSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+@endsection
 
 @section('content')
     @php $childSalah = auth()->check() && auth()->user()->isChild() && auth()->user()->kidsBand() !== 'teen'; @endphp
@@ -60,6 +121,20 @@
                 </button>
                 <p x-show="denied" x-cloak class="text-sm font-bold text-rose-600">Location was blocked. Allow it in the browser and try again.</p>
             </div>
+        @endif
+
+        @if(!$childSalah)
+            <section class="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-100 space-y-3">
+                <p class="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-700">Nearby Masajid &amp; Jamat Directory</p>
+                <h2 class="text-xl font-black text-slate-900">Find a masjid near you with a women’s prayer area</h2>
+                <p class="text-sm font-medium text-slate-600">
+                    Use the Eternal Echo Android app to discover nearby masajid, compare walking or driving distance, check Jumu’ah and daily Jamat times, and filter facilities like a women’s prayer area, wudu space, parking, and wheelchair access.
+                </p>
+                <a href="{{ $prayerPlayStoreUrl }}" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center justify-center w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-700 text-white text-sm font-black hover:bg-emerald-800 transition-all">
+                    Open Mosque Directory on Google Play
+                </a>
+            </section>
         @endif
     </div>
 

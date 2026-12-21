@@ -58,9 +58,14 @@ class CircleService
 
     private function insertCircle(User $owner, string $name, string $kind): Circle
     {
-        return DB::transaction(function () use ($owner, $name, $kind) {
+        $ownerId = (int) $owner->getKey();
+        if ($ownerId < 1 || !User::query()->whereKey($ownerId)->exists()) {
+            throw new CircleException('Please sign in again, then create the circle.');
+        }
+
+        return DB::transaction(function () use ($ownerId, $name, $kind) {
             $circle = Circle::query()->create([
-                'owner_user_id' => $owner->id,
+                'owner_user_id' => $ownerId,
                 'name' => $this->cleanName($name),
                 'kind' => $kind,
                 'invite_code' => $this->uniqueCode(),
@@ -68,7 +73,7 @@ class CircleService
 
             CircleMember::query()->create([
                 'circle_id' => $circle->id,
-                'user_id' => $owner->id,
+                'user_id' => $ownerId,
                 'role' => CircleMember::ROLE_OWNER,
             ]);
 

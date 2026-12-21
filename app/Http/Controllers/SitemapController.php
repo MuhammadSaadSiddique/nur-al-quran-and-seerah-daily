@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Book;
+use App\Models\Competition;
 use App\Models\Dua;
 use App\Models\Lecture;
 use App\Models\LectureSpeaker;
@@ -46,7 +48,17 @@ class SitemapController extends Controller
             'priority' => '0.9',
         ];
 
-        // 5. Sadaqah Jariyah & Support
+        // 5. Salah Times & Masjid Near Me
+        if (Route::has('prayer')) {
+            $urls[] = [
+                'loc' => route('prayer'),
+                'lastmod' => now()->startOfDay()->toAtomString(),
+                'changefreq' => 'daily',
+                'priority' => '0.9',
+            ];
+        }
+
+        // 6. Sadaqah Jariyah & Support
         if (Route::has('donate')) {
             $urls[] = [
                 'loc' => route('donate'),
@@ -278,7 +290,55 @@ class SitemapController extends Controller
             'priority' => '0.8',
         ];
 
-        // 16. Privacy Policy
+        // 17. Islamic Book Circles
+        if (Route::has('books.index')) {
+            $urls[] = [
+                'loc' => route('books.index'),
+                'lastmod' => now()->startOfDay()->toAtomString(),
+                'changefreq' => 'daily',
+                'priority' => '0.8',
+            ];
+
+            if (Route::has('books.show')) {
+                Book::query()
+                    ->where('is_active', true)
+                    ->orderBy('id')
+                    ->each(function (Book $book) use (&$urls) {
+                        $urls[] = [
+                            'loc' => route('books.show', $book),
+                            'lastmod' => ($book->updated_at ?? $book->created_at ?? now())->toAtomString(),
+                            'changefreq' => 'weekly',
+                            'priority' => '0.7',
+                        ];
+                    });
+            }
+        }
+
+        // 18. Islamic Community Competitions
+        if (Route::has('competitions.index')) {
+            $urls[] = [
+                'loc' => route('competitions.index'),
+                'lastmod' => now()->startOfDay()->toAtomString(),
+                'changefreq' => 'daily',
+                'priority' => '0.8',
+            ];
+
+            if (Route::has('competitions.show')) {
+                Competition::query()
+                    ->where('is_active', true)
+                    ->orderBy('starts_at', 'desc')
+                    ->each(function (Competition $competition) use (&$urls) {
+                        $urls[] = [
+                            'loc' => route('competitions.show', $competition->slug),
+                            'lastmod' => ($competition->updated_at ?? $competition->created_at ?? now())->toAtomString(),
+                            'changefreq' => 'daily',
+                            'priority' => '0.8',
+                        ];
+                    });
+            }
+        }
+
+        // 19. Privacy Policy
         $urls[] = [
             'loc' => route('privacy'),
             'lastmod' => now()->startOfMonth()->toAtomString(),

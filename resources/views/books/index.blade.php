@@ -23,6 +23,40 @@
 @section('canonical', route('books.index'))
 @section('og_image', $catalogCover?->coverUrl() ?: asset(config('seo.image')))
 @section('og_image_alt', $catalogCover ? $catalogCover->title : 'Islamic book circles on The Eternal Echo')
+@php
+    $booksCollectionSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'CollectionPage',
+        'name' => 'Islamic Book Circles — The Eternal Echo',
+        'description' => $catalogDescription,
+        'url' => route('books.index'),
+        'mainEntity' => [
+            '@type' => 'ItemList',
+            'numberOfItems' => $listedBooks->count(),
+            'itemListElement' => $listedBooks->values()->map(function ($book, $index) {
+                $item = [
+                    '@type' => 'Book',
+                    'name' => $book->title,
+                    'url' => route('books.show', $book),
+                ];
+                if ($book->authorNames() !== []) {
+                    $item['author'] = array_map(
+                        fn (string $name) => ['@type' => 'Person', 'name' => $name],
+                        $book->authorNames()
+                    );
+                }
+                return [
+                    '@type' => 'ListItem',
+                    'position' => $index + 1,
+                    'item' => $item,
+                ];
+            })->all(),
+        ],
+    ];
+@endphp
+@section('schema')
+    <script type="application/ld+json">{!! json_encode($booksCollectionSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+@endsection
 
 @section('content')
 <div class="max-w-5xl mx-auto space-y-6 pb-10 animate-fadeIn">
